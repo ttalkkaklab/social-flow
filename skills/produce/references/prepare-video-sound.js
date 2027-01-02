@@ -23,7 +23,11 @@ async function prepare(board, shotId, tool, request, apply = false) {
   const owner = win.STRUCTURE?.scenes?.find(item => item.no === scene.scene);
   const omni = runtime.VIDEO_ADAPTERS[tool]?.engine === 'gemini-omni';
   const isWan = runtime.VIDEO_ADAPTERS[tool]?.engine === 'wan';
-  const higgsfieldMuse = tool === 'higgsfield_scene' && (request?.model ?? scene.visual?.video?.model ?? win.PRODUCTION?.videoModel?.model) === 'muse_video_2_0';
+  const localH3 = require('../../_shared/local-h3.js');
+  const resolvedModel = request?.model ?? scene.visual?.video?.model ?? win.PRODUCTION?.videoModel?.model;
+  const localH3Speaking = localH3.localH3Speaks(tool, resolvedModel);
+  const localH3Fl2va = ['fasth3_text2video', 'fasth3_img2video'].includes(tool) || (tool === 'fasth3_extend' && localH3.isLocalH3Fl2vaModel(resolvedModel));
+  const higgsfieldMuse = tool === 'higgsfield_scene' && resolvedModel === 'muse_video_2_0';
   const nativeHostedAll = higgsfieldMuse || runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse'
     || tool === 'wan_reference'
     || tool === 'kling_reference';
@@ -31,11 +35,11 @@ async function prepare(board, shotId, tool, request, apply = false) {
     runtime.usesGeneratedVoice(tool, owner?.videoDirection?.dialogueVoice);
   if (omni && spoken.length && (!generatedVoice || sound.audioSource === 'speech'))
     throw new Error('voice_lane_required: Gemini Omni needs model_generated delivery and native video sound');
-  if (nativeHostedAll && spoken.length && sound.audioSource === 'speech')
+  if ((nativeHostedAll || localH3Speaking) && spoken.length && sound.audioSource === 'speech')
     throw new Error(`voice_lane_required: ${tool} uses native video sound for episode speech`);
   const defaultNativeAudio = spoken.length
-    ? (nativeHostedAll || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool))
-    : (higgsfieldMuse || runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse' || tool === 'kling_reference' || (isWan && request?.generateAudio !== false));
+    ? (nativeHostedAll || localH3Speaking || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool))
+    : (higgsfieldMuse || runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse' || tool === 'kling_reference' || ((isWan || localH3Fl2va || localH3Speaking) && request?.generateAudio !== false));
   if (sound.audioSource === undefined && (spoken.length || defaultNativeAudio)) {
     sound.audioSource = defaultNativeAudio ? 'video' : 'speech';
   }

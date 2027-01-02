@@ -71,7 +71,10 @@ export interface VideoLifecycle {
 
 const LIFECYCLES: Record<string, VideoLifecycle> = {
   higgsfield_scene: higgsfieldLifecycle,
+  fasth3_text2video: fasth3Lifecycle,
+  fasth3_img2video: fasth3Lifecycle,
   fasth3_omni_reference: fasth3Lifecycle,
+  fasth3_extend: fasth3Lifecycle,
 };
 export const lifecycleFor = (tool: string): VideoLifecycle | undefined =>
   Object.hasOwn(LIFECYCLES, tool) ? LIFECYCLES[tool] : undefined;

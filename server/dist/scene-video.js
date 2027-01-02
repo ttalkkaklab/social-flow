@@ -1,5 +1,5 @@
 import { takeCameraProblems } from './scene-camera-review.js';
-import { fasth3RenderFrames } from './fasth3-omni.js';
+import { isLocalH3Tool, localH3NativeFrames } from './fasth3-omni.js';
 import { genaiSceneFrames } from './genai-scene.js';
 // Frame numbers throughout this module are relative to the scene. Shot ends are exclusive.
 import path from 'node:path';
@@ -478,11 +478,13 @@ export function mapSceneInputs(request, tool, model, missing = [], resolution) {
             missing.push({ input: 'image', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: 'Exceeds the adapter limit of ' + timedLimit + ' timed images' });
             continue;
         }
-        if (!caps.timedImages && p.role === 'end' && p.frame === request.frameCount - 1 && caps.endingImage && !opening) {
+        if (!caps.timedImages && p.role === 'end' && p.frame === request.frameCount - 1 && caps.endingImage && !opening &&
+            tool !== 'fasth3_extend' && tool !== 'fasth3_img2video') {
             missing.push({ input: 'image', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: 'The last-image slot requires an opening image' });
             continue;
         }
-        const endpoint = p.role === 'start' && p.frame === 0 && (caps.openingImage || takesOpeningGuide(tool)) ||
+        const videoAnchoredOpening = ['wan_edit', 'wan_extend', 'fasth3_extend', 'fasth3_text2video', 'astra_genai_text2video'].includes(tool);
+        const endpoint = p.role === 'start' && p.frame === 0 && (caps.openingImage || takesOpeningGuide(tool, model) || videoAnchoredOpening) ||
             p.role === 'end' && p.frame === request.frameCount - 1 && caps.endingImage;
         if (caps.timedImages || endpoint && (p.strength === undefined || p.strength === 1))
             continue;
@@ -512,13 +514,13 @@ export function mapSceneInputs(request, tool, model, missing = [], resolution) {
     for (const p of refs) {
         if (request.sceneMode)
             continue;
-        if (p.reference?.scope === 'shot_guide' && (takesOpeningGuide(tool) || acceptsGuidedReferences(tool)) && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts))
+        if (p.reference?.scope === 'shot_guide' && (takesOpeningGuide(tool, model) || acceptsGuidedReferences(tool, model)) && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts))
             continue;
         if (request.shots.length > 1 && !caps.shotScopedReferences && p.reference?.scope !== 'scene') {
             missing.push({ input: 'reference', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: 'Subject/reference slots apply across the whole generation' });
             continue;
         }
-        if (p.frame === 0 && (assets || (takesOpeningGuide(tool) || acceptsGuidedReferences(tool)) && (p.strength ?? 1) === 1))
+        if (p.frame === 0 && (assets || (takesOpeningGuide(tool, model) || acceptsGuidedReferences(tool, model)) && (p.strength ?? 1) === 1))
             continue;
         if (tool === 'astra_genai_img2video' && model === 'ltx-2.5-22b-distilled' && p.frame === 0)
             continue;
@@ -544,7 +546,7 @@ export function timedImageArgs(tool, pins) {
     const imageBindings = pins.map((p, i) => ({ ...verifyImageFile(p.path), ...p, id: p.shotId + '-' + i, parameter: key + '[' + i + ']', use: 'video', purpose: p.cue ?? p.role, submitted: true }));
     return { args: { [key]: pins.map(p => ({ imagePath: p.path, [index]: p.frame, strength: p.strength ?? 1 })) }, imageBindings };
 }
-export function sceneImageBindings(request, tool, bindings) {
+export function sceneImageBindings(request, tool, bindings, model) {
     const refs = request.images.filter(image => !temporal(image));
     const assets = HOSTED_VIDEO_ROUTES[tool]?.subjectAssets;
     let slot = 0;
@@ -557,11 +559,11 @@ export function sceneImageBindings(request, tool, bindings) {
             : index >= 0 ? refs.splice(index, 1)[0] : undefined;
         if (!image)
             return binding;
-        const listReference = takesOpeningGuide(tool) && tool !== 'astra_genai_msr';
+        const listReference = takesOpeningGuide(tool, model) && tool !== 'astra_genai_msr';
         const parameter = listReference ? 'referenceImagePaths[' + slot++ + ']'
             : endpoint && tool === 'astra_genai_msr' ? 'references[' + slot++ + '].imagePath'
-                : endpoint ? FRAME_FIELDS[tool]?.[binding.id === 'start' ? 0 : 1]
-                    : tool === 'seedance_reference' ? 'referenceImagePaths[' + slot++ + ']'
+                : endpoint ? (FRAME_FIELDS[tool]?.[binding.id === 'start' ? 0 : 1] ?? (tool === 'fasth3_extend' && binding.id === 'end' ? 'lastFrameImagePath' : undefined))
+                    : (tool === 'seedance_reference' || (tool === 'fasth3_extend' && acceptsGuidedReferences(tool, model))) ? 'referenceImagePaths[' + slot++ + ']'
                         : assets ? assets.parameter + '[' + slot++ + ']' : 'references[' + slot++ + '].imagePath';
         return { ...binding, shotId: image.shotId, frame: image.frame, role: image.role, parameter, character: image.character };
     });
@@ -578,11 +580,11 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
     const integerDurationSpec = museSpec ?? wanSpec ?? klingSpec;
     const integerRenderSeconds = integerDurationSpec ? Math.max(integerDurationSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : undefined;
     const isH3Common = tool === 'astra_genai_reference' || ((tool === 'astra_genai_text2video' || tool === 'astra_genai_img2video') && model === 'minimax-h3');
-    const renderFrames = tool === 'fasth3_omni_reference'
-        ? fasth3RenderFrames(request.frameCount)
+    const renderFrames = isLocalH3Tool(tool)
+        ? localH3NativeFrames(tool, request.frameCount)
         : isH3Common ? genaiSceneFrames(request.frameCount, 'minimax-h3', true)
             : integerRenderSeconds !== undefined ? integerRenderSeconds * request.fps : request.frameCount;
-    if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference' || isH3Common)
+    if (tool === 'astra_genai_msr' || isLocalH3Tool(tool) || isH3Common)
         args.numFrames = renderFrames;
     if (integerRenderSeconds !== undefined && input.durationSeconds === undefined && input.requiredSeconds === undefined) {
         args.durationSeconds = integerRenderSeconds;
@@ -670,7 +672,11 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
     });
     // Subject assets go through the shot binder, which attaches the same ordered
     // reference descriptions and preserve/avoid instructions to the provider prompt.
-    const projected = { ...visual, frames: { mode: assets || takesOpeningGuide(tool) ? 'reference' : end ? 'first_last' : 'first', start: start?.path, end: end?.path }, references,
+    const projectedMode = assets || takesOpeningGuide(tool, model) || (tool === 'fasth3_extend' && acceptsGuidedReferences(tool, model) && references.length > 0)
+        ? 'reference'
+        : end ? 'first_last' : 'first';
+    const projectedRefs = projectedMode === 'reference' && !references.length ? undefined : references;
+    const projected = { ...visual, frames: { mode: projectedMode, start: start?.path, end: end?.path }, references: projectedRefs,
         bg: start?.path, imagePair: undefined, lastImagePath: undefined };
     if (caps.timedImages || assets || !request.images.length) {
         const fields = ['images', 'keyframes', 'sourceImagePath', 'lastImagePath', 'imagePath', 'imageUri', 'lastFramePath',

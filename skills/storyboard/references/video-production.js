@@ -59,7 +59,7 @@ function settingsMode(selection, shot, direction, cards = [shot]) {
  const {videoSlot}=require('./production-mode.js');
  const {framePlan,imageReferences}=require('./render-routing.js');
  const media={...videoSlot(shot)};
- if(selection.engine==='mlx' && selection.operation==='text') {
+ if(selection.engine==='mlx' && selection.operation==='text' && !require('../../_shared/local-h3.js').isAnyLocalH3Model(selection.model)) {
   const frames=framePlan(shot);
   media.firstFrameImagePath=frames.start || media.firstFrameImagePath;
   media.lastFrameImagePath=frames.end || media.lastFrameImagePath;
@@ -127,7 +127,7 @@ function selectedPartVideos(units, records, pins, candidates, sourceFor, editMat
     take=finished.findLast(c=>c.purpose==='final' && inputsMatch(c)) || finished.findLast(inputsMatch);
    }
    if(!take)continue;
-   const source={clip:take.clip,sha256:take.mediaSha256,generationId:take.providerId,requestId:take.requestId};
+   const source={clip:take.clip,sha256:take.mediaSha256,generationId:take.providerId || take.planId,planId:take.planId,requestId:take.requestId};
    const staged=sourceFor(source);
    Object.assign(row,{status:'selected',selection:pin?'user':'automatic',clip:take.clip,sha256:take.mediaSha256,planId:take.planId,sources:[staged || source]});
   }
@@ -405,6 +405,9 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const higgsfield=plan.tool==='higgsfield_scene', delivery=higgsfield && higgsfieldDelivery(plan,job);
   const candidateClip=(job?.status==='completed'||delivery)&&output?local(output):null;
   const flow=plan.tool==='google_flow_video';
+  const localH3=require('../../_shared/local-h3.js');
+  const isLocalH3=localH3.localH3Tool(plan.tool);
+  const fasth3Receipt=isLocalH3 ? json(path.join(source.root,'.work/fasth3',plan.id,'delivery.json')) : null;
   const proof=flow && candidateClip && local(output+'.flow.json') ? json(output+'.flow.json') : null;
   const flowDirections=plan.flow?.voiceDirections;
   const badFlowSpeech=flow && plan.authoredTurns?.length && (!proof || !flowDirections?.length ||
@@ -421,11 +424,11 @@ function read(directory, board, {verifyInputs=true} = {}) {
    proof.sha256!==hash(output) || proof.sha256!==job?.result?.sha256);
   const rejectedClip=candidateClip && (badFlow || higgsfield && (!delivery || delivery.sha256!==hash(output))) ? candidateClip : null;
   const clip=job?.status==='completed' && !rejectedClip ? candidateClip : null;
-  const receipt=flow ? (badFlow ? null : proof) : higgsfield ? delivery : output&&local(output+'.astra-genai.json')?json(output+'.astra-genai.json'):null;
+  const receipt=flow ? (badFlow ? null : proof) : higgsfield ? delivery : isLocalH3 ? fasth3Receipt : output&&local(output+'.astra-genai.json')?json(output+'.astra-genai.json'):null;
   let endpoint=null;
-  const baseUrl=flow ? receipt?.origin : higgsfield ? plan.higgsfieldQuote?.gateway_origin : receipt?.baseUrl;
+  const baseUrl=flow ? receipt?.origin : higgsfield ? plan.higgsfieldQuote?.gateway_origin : isLocalH3 ? plan.mlxDeployment?.endpoint : receipt?.baseUrl;
   if(baseUrl) {try{const u=new URL(baseUrl);if(['http:','https:'].includes(u.protocol))endpoint=u.origin;}catch{/* Unusable endpoint is not evidence. */}}
-  const settings=Object.fromEntries(['durationSeconds','duration','numFrames','frameRate','resolution','width','height','generateAudio'].filter(k=>args[k]!==undefined).map(k=>[k,args[k]]));
+  const settings=Object.fromEntries(['durationSeconds','duration','numFrames','frameRate','resolution','width','height','steps','turbo','generateAudio'].filter(k=>args[k]!==undefined).map(k=>[k,args[k]]));
   const inputs=Object.entries(obj(plan.inputs)).map(([file,sha256])=>({path:path.relative(dir,file).split(path.sep).join('/'),sha256,changed:verifyInputs||flow?hash(file)!==sha256:null}));
   // A scene number can move after a split. Its ordered shot IDs identify the same take.
   const bound=plan.sceneNo && sceneNumbers.size>0 && Array.isArray(plan.shotIds);
@@ -491,12 +494,18 @@ function read(directory, board, {verifyInputs=true} = {}) {
       metaSha===mediaSha256 && promptOk);
   }
   const flowSpeech=flow && clip && !receiptMismatch && args.generateAudio && plan.authoredTurns?.length;
-  const submittedPrompt=omniSpeech || hostedNativeSpeech || flowSpeech ? (typeof args.prompt==='string' ? args.prompt : JSON.stringify(args.multiPrompt ?? '')) : submittedText(submitted);
+  const expectedLocalPromptSha=isLocalH3 && typeof args.prompt==='string' ? require('node:crypto').createHash('sha256').update(args.prompt).digest('hex') : undefined;
+  const localNativeSpeech=Boolean(clip && !receiptMismatch && isLocalH3 && localH3.localH3Speaks(plan.tool, args.model) &&
+    fasth3Receipt && fasth3Receipt.planId===plan.id && fasth3Receipt.requestId===plan.requestId &&
+    fasth3Receipt.sha256===mediaSha256 && typeof fasth3Receipt.nativePath==='string' &&
+    hash(fasth3Receipt.nativePath)===fasth3Receipt.nativeSha256 &&
+    (!fasth3Receipt.promptSha256 || fasth3Receipt.promptSha256===expectedLocalPromptSha));
+  const submittedPrompt=omniSpeech || hostedNativeSpeech || flowSpeech || localNativeSpeech ? (typeof args.prompt==='string' ? args.prompt : JSON.stringify(args.multiPrompt ?? '')) : submittedText(submitted);
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   // The selected file, provider job and submitted request must all agree before
   // assembly can use these lines in place of per-line recordings.
-  const nativeSceneSpeech=omniSpeech || hostedNativeSpeech || flowSpeech ||
+  const nativeSceneSpeech=omniSpeech || hostedNativeSpeech || flowSpeech || localNativeSpeech ||
     ['astra_genai_scene','astra_genai_reference'].includes(plan.tool) && args.model==='minimax-h3' &&
     receipt?.model===args.model && submitted?.model===args.model && submitted.mode===receipt.operation &&
     receipt.baseUrl==='https://genai.astravision.co.kr' && receipt.status==='completed' &&
@@ -536,7 +545,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    ...(nativeSceneSpeech && dialogue.length ? {nativeSceneDialogue:dialogue.map(({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision})=>
      ({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision}))} : {}),
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>args.model==='minimax-h3' && plan.tool==='astra_genai_scene'
-     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || hostedNativeSpeech || flowSpeech || !flow && l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
+     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || hostedNativeSpeech || flowSpeech || (localNativeSpeech && (Boolean(plan.authoredTurns?.length) || l.delivery!=='voiceover')) || !flow && l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
    ...(plan.viewingIntent ? {viewingIntent:{...plan.viewingIntent,shots:plan.viewingIntent.shots.map(row=>{
      const shot=plan.sceneRequest?.shots?.find(shot=>shot.shotId===row.shotId);
      return {...row,...(shot?.transitionCue?{transitionCue:shot.transitionCue}:{}),
@@ -547,7 +556,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
     ...(flow?{credits:plan.flow?.credits}:{}),...(plan.higgsfieldQuote?{workspaceId:plan.higgsfieldQuote.workspace_id,credits:plan.higgsfieldQuote.credits}:{})},
    review:selected&&!plan.sceneNo&&video.speechBinding?.quality?.review==='pass'?
     verifyInputs?(video.speechBinding.videoSha256===hash(output)?'pass':'not_reviewed'):'unverified':'not_reviewed',
-   recovery:job&&(rejectedClip||!['completed','failed'].includes(job.status))?{tool:'video_status',episode:source.root,requestId:plan.requestId,action:higgsfield||/^astra_genai_/.test(plan.tool)?'refresh':'read'}:null});
+   recovery:job&&(rejectedClip||!['completed','failed'].includes(job.status))?{tool:'video_status',episode:source.root,requestId:plan.requestId,action:higgsfield||/^astra_genai_/.test(plan.tool)||isLocalH3?'refresh':'read'}:null});
  }
  candidates.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.planId.localeCompare(b.planId));
  for(const candidate of candidates) {
@@ -676,7 +685,34 @@ function read(directory, board, {verifyInputs=true} = {}) {
       planId:job.planId,requestId:reqId,submittedPrompt:prepared.finalPrompt});
    }
   }
-  return verifiedWan.length===1 ? verifiedWan[0] : null;
+  if(verifiedWan.length===1)return verifiedWan[0];
+  const localH3Ref=require('../../_shared/local-h3.js');
+  const verifiedLocalH3=[];
+  for(const {root:storeRoot,store:localStore,jobs:storeJobs} of wanStoresFor(realClip)) {
+   const realStoreRoot=safeReal(storeRoot);
+   if(!realStoreRoot)continue;
+   for(const [reqId,job] of Object.entries(storeJobs)) {
+    if(!job || job.status!=='completed' || !localH3Ref.localH3Tool(job.tool))continue;
+    if(source.requestId!==undefined && reqId!==source.requestId)continue;
+    if(typeof job.planId!=='string' || !/^[a-f0-9]{64}$/.test(job.planId))continue;
+    if(source.planId ? job.planId!==source.planId : source.generationId!==job.planId && source.generationId!==job.providerId)continue;
+    const planFile=path.join(localStore,'plans',job.planId+'.json');
+    const deliveryFile=path.join(storeRoot,'.work/fasth3',job.planId,'delivery.json');
+    const deliveryRel=local(deliveryFile,sourceRoot);
+    if(!deliveryRel)continue;
+    const savedPlan=json(planFile), deliveryRec=json(deliveryFile);
+    if(!savedPlan || !deliveryRec)continue;
+    const {id:savedId,...savedBody}=savedPlan;
+    if(savedId!==job.planId || sha256Text(JSON.stringify(stableValue(savedBody)))!==savedId)continue;
+    if(deliveryRec.planId!==job.planId || deliveryRec.requestId!==reqId || deliveryRec.sha256!==source.sha256)continue;
+    if(safeReal(deliveryRec.targetPath)!==realClip)continue;
+    if(typeof deliveryRec.nativePath!=='string' || hash(deliveryRec.nativePath)!==deliveryRec.nativeSha256)continue;
+    if(deliveryRec.promptSha256 && (typeof savedPlan.args?.prompt!=='string' || sha256Text(savedPlan.args.prompt)!==deliveryRec.promptSha256))continue;
+    verifiedLocalH3.push({clip,sha256:source.sha256,generationId:job.planId,receiptPath:deliveryRel,
+      planId:job.planId,requestId:reqId,...(typeof savedPlan.args?.prompt==='string'?{submittedPrompt:savedPlan.args.prompt}:{})});
+   }
+  }
+  return verifiedLocalH3.length===1 ? verifiedLocalH3[0] : null;
  },(clip,sha)=>Boolean(local(clip) && /^[a-f0-9]{64}$/.test(sha) && hash(path.resolve(dir,clip))===sha),
  candidate=>candidate.inputs.every(input=>input.changed===false || input.changed===null && hash(path.resolve(dir,input.path))===input.sha256));
  for(const {no,part,ids} of takeUnits) {
@@ -720,12 +756,31 @@ function read(directory, board, {verifyInputs=true} = {}) {
  for(const candidate of candidates) {
   const plan=plansById.get(candidate.planId);
   const cont=plan?.continuation;
-  if(!cont?.previousShotId || !cont.parentJobId)continue;
+  if(!cont?.previousShotId)continue;
   const parentRow=Object.values(selectedVideos).find(row=>row?.status==='selected' && row.shotIds?.includes(cont.previousShotId));
-  const currentParentId=parentRow?.sources?.[0]?.generationId;
-  if(parentRow && currentParentId && currentParentId!==cont.parentJobId) {
-   candidate.continuationParentChanged=true;
-   warnings.push(`continuation_parent_changed: ${candidate.shotId} extended ${cont.previousShotId} job ${cont.parentJobId}, but ${cont.previousShotId} now selects ${currentParentId}`);
+  if(cont.parentJobId) {
+   const currentParentId=parentRow?.sources?.[0]?.generationId;
+   if(parentRow && currentParentId && currentParentId!==cont.parentJobId) {
+    candidate.continuationParentChanged=true;
+    warnings.push(`continuation_parent_changed: ${candidate.shotId} extended ${cont.previousShotId} job ${cont.parentJobId}, but ${cont.previousShotId} now selects ${currentParentId}`);
+   }
+  } else if(cont.parentPlanId) {
+   const currentParentPlanId=parentRow?.planId || parentRow?.sources?.[0]?.planId || parentRow?.sources?.[0]?.generationId;
+   let expectedFrameIndex=cont.parentFrameIndex;
+   const prevCard=shots.find(s=>s.id===cont.previousShotId);
+   const parentDelivery=json(path.join(episode,'.work/fasth3',cont.parentPlanId,'delivery.json'));
+   if(parentDelivery && Number.isInteger(parentDelivery.frames)) {
+    const overlap=Number(parentDelivery.overlapFrames ?? 0);
+    const last=typeof prevCard?.edit?.out==='number' ? Math.min(Math.round(prevCard.edit.out*24),parentDelivery.frames) : parentDelivery.frames;
+    expectedFrameIndex=overlap+last-1;
+   }
+   const attachedClip=typeof prevCard?.visual?.video?.clip==='string' ? prevCard.visual.video.clip.trim() : '';
+   const clipChanged=Boolean(!parentRow && cont.sourceVideoPath && attachedClip && attachedClip!==cont.sourceVideoPath);
+   if((parentRow && currentParentPlanId && currentParentPlanId!==cont.parentPlanId) || clipChanged || expectedFrameIndex!==cont.parentFrameIndex) {
+    candidate.continuationParentChanged=true;
+    candidate.stale=true;
+    warnings.push(`continuation_parent_changed: ${candidate.shotId} extended ${cont.previousShotId} plan ${cont.parentPlanId} frame ${cont.parentFrameIndex}, which no longer matches the selected parent take or edit.out`);
+   }
   }
  }
  const cameraGroups=takeUnits.filter(u=>u.part && u.ids.length>1).flatMap(u=>{

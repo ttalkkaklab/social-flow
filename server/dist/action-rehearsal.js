@@ -179,7 +179,7 @@ export function rehearse(input) {
     for (const duration of grouped ? [shots.reduce((n, s) => n + s.duration, 0)] : shots.map(s => s.duration)) {
         if (duration > 14 && !input.standalone)
             issue('duration', 'Split at a complete change of setup. Keep the response and landing.', true);
-        if (!ready || !duration || tool === 'fasth3_omni_reference' && !input.width || route.status === 'continuation') {
+        if (!ready || !duration || tool.startsWith('fasth3_') && !input.width || route.status === 'continuation') {
             unchecked.push('Duration grid');
             continue;
         }

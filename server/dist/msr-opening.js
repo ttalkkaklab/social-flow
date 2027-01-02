@@ -260,7 +260,7 @@ export const sceneContinuationSchema = z.union([
     z.object({ sourceVideoPath: z.string().trim().min(1) }).strict(),
     z.object({ previousVideoId: z.string().trim().min(1) }).strict(),
     z.object({ previousShotId: z.string().trim().min(1) }).strict(),
-]).describe('Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway MiniMax H3). Strict XOR.');
+]).describe('Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway or local MLX MiniMax H3). Strict XOR.');
 export const actionGuidesSchema = z.array(z.string().trim().min(1)).min(1).max(9)
     .describe('Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).');
 export const sceneVideoDirectionSchema = z.object({

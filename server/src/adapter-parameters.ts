@@ -33,9 +33,24 @@ export function adapterContracts<Row extends { tool: string }>(kind: MediaKind, 
 }
 
 /** A plan follows the saved selection. `engine` and `model` on a plan call state what the caller expects and never change it. */
-export function assertSelection(kind: MediaKind, selection: { engine?: string; model?: string }, expected: { engine?: string; model?: string }) {
-  for (const field of ['engine', 'model'] as const)
-    if (expected[field] !== undefined && expected[field] !== selection[field])
-      throw new Error(`${kind === 'video' ? 'model' : kind}_selection_mismatch: ${field} ${expected[field]} differs from the saved ${selection[field] ?? 'selection'}. ` +
+export function assertSelection(
+  kind: MediaKind,
+  selection: { engine?: string; model?: string; frameModel?: string },
+  expected: { engine?: string; model?: string },
+  effectiveModel?: string,
+) {
+  if (expected.engine !== undefined && expected.engine !== selection.engine) {
+    throw new Error(`${kind === 'video' ? 'model' : kind}_selection_mismatch: engine ${expected.engine} differs from the saved ${selection.engine ?? 'selection'}. ` +
+      'Change the saved selection with project_manage; a plan never switches it');
+  }
+  if (expected.model !== undefined) {
+    const allowed = new Set([selection.model, ...(selection.engine === 'mlx' && selection.frameModel ? [selection.frameModel] : [])].filter(Boolean));
+    if (!allowed.has(expected.model)) {
+      throw new Error(`${kind === 'video' ? 'model' : kind}_selection_mismatch: model ${expected.model} differs from the saved ${selection.model ?? 'selection'}. ` +
         'Change the saved selection with project_manage; a plan never switches it');
+    }
+    if (effectiveModel && expected.model !== effectiveModel) {
+      throw new Error(`local_h3_pack_mismatch: requested model ${expected.model} does not match the route's active pack ${effectiveModel}`);
+    }
+  }
 }

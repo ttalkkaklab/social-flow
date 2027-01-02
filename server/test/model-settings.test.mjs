@@ -173,3 +173,40 @@ test('retired saved speech choices require explicit migration and keep historica
     assert.equal(settings.snapshotSettings(root, episode(root, 'after')).config.models.speech.model, 'eleven_v4');
   }
 });
+
+test('local MLX MiniMax H3 validates pack schedules, turbo, dual-pack frameModel, and operation compatibility', t => {
+  const root = workspace(t);
+  const dual = {
+    engine: 'mlx',
+    model: 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit',
+    steps: 30,
+    frameModel: 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit',
+    frameSteps: 8,
+    resolution: '448x768',
+  };
+  const saved = settings.saveSettings(root, {
+    video: dual,
+    speech: { engine: 'none' },
+    image: models.image,
+  }, { videoType, request: 'Use dual-pack local H3 on MLX-Serve' });
+  assert.deepEqual(saved.config.models.video, dual);
+
+  for (const invalidVideo of [
+    { engine: 'mlx', model: 'unknown/invented-h3-pack', resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/FastH3-Omni-MLX-Serve-8bit', steps: 16, resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/FastH3-Omni-MLX-Serve-8bit', turbo: true, resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit', steps: 8, resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit', steps: 30, turbo: true, resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit', steps: 30, operation: 'reference', resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit', steps: 30, operation: 'image', resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit', steps: 30, frameSteps: 8, resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit', steps: 30, frameModel: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit', frameSteps: 30, resolution: '448x768' },
+    { engine: 'mlx', model: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit', steps: 30, resolution: '450x768' },
+    { engine: 'seedance', model: 'dreamina-seedance-2-0-260128', resolution: '720p', steps: 30 },
+  ]) {
+    assert.throws(() => settings.saveSettings(root, { video: invalidVideo }, {
+      expectedRevision: saved.revision,
+      request: 'Reject invalid local H3 settings',
+    }));
+  }
+});

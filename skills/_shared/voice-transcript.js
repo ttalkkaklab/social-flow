@@ -41,7 +41,7 @@ function compareTranscript(expected, observed, language='') {
 // Pre-continuity H3 manifests omitted the dialogue array on one untimed shot.
 // The signed adapter template contains the exact words and the named voice.
 function plannedDialogue(plan, matchingCard) {
-  if ((['gemini-omni','google-flow','muse','wan','kling'].includes(plan.selection?.engine) ||
+  if ((['gemini-omni','google-flow','muse','wan','kling','mlx'].includes(plan.selection?.engine) ||
       plan.selection?.engine === 'higgsfield' && plan.selection.model === 'muse_video_2_0' ||
       plan.tool === 'astra_genai_reference') && Array.isArray(plan.authoredTurns)) return plan.authoredTurns;
   const shots=plan.sceneRequest?.shots || [];

@@ -1888,6 +1888,389 @@
       }
     },
     {
+      "tool": "fasth3_text2video",
+      "engine": "mlx",
+      "deployment": "local-mlx",
+      "operation": "text",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "clipFrames": {
+        "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        }
+      },
+      "fields": [
+        "prompt",
+        "model",
+        "width",
+        "height",
+        "numFrames",
+        "steps",
+        "turbo",
+        "generateAudio",
+        "seed",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "models": [
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit",
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit",
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit",
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit"
+        ],
+        "packProfiles": {
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 FL2VA 8-bit (text/first-last-frame base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 FL2VA 4-bit (text/first-last-frame base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 4-bit (MLX-Serve catalog FL2VA base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+            "kind": "fl2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash FL2VA 8-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash FL2VA 4-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          }
+        },
+        "frames": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "frameRate": 24,
+          "frameOffset": 5
+        },
+        "note": "Local MiniMax H3 FL2VA text-to-video on MLX-Serve. 124–362 frames (17k+5 at 24 fps), 32px grid in 256..1536, 256 MiB RGB cap, native 32 kHz stereo audio (muted locally when generateAudio:false). Base packs take 16–50 steps (default 30) or 4–8 with turbo:true; HyperFlow Flash takes 4–16 (default 8)."
+      }
+    },
+    {
+      "tool": "fasth3_img2video",
+      "engine": "mlx",
+      "deployment": "local-mlx",
+      "operation": "image",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "slots": 0
+        }
+      },
+      "clipFrames": {
+        "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        }
+      },
+      "fields": [
+        "prompt",
+        "model",
+        "firstFrameImagePath",
+        "lastFrameImagePath",
+        "width",
+        "height",
+        "numFrames",
+        "steps",
+        "turbo",
+        "generateAudio",
+        "seed",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "models": [
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit",
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit",
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit",
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit"
+        ],
+        "packProfiles": {
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 FL2VA 8-bit (text/first-last-frame base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 FL2VA 4-bit (text/first-last-frame base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 4-bit (MLX-Serve catalog FL2VA base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+            "kind": "fl2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash FL2VA 8-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash FL2VA 4-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          }
+        },
+        "frames": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "frameRate": 24,
+          "frameOffset": 5
+        },
+        "note": "Local MiniMax H3 FL2VA image-to-video on MLX-Serve. First frame, last frame, or both (PNG/JPEG, 1:4..4:1 aspect ratio). 124–362 frames (17k+5 at 24 fps), 32px grid in 256..1536, 256 MiB RGB cap, native 32 kHz stereo audio (muted locally when generateAudio:false)."
+      }
+    },
+    {
       "tool": "fasth3_omni_reference",
       "engine": "mlx",
       "deployment": "local-mlx",
@@ -1922,6 +2305,43 @@
           "slots": 9
         }
       },
+      "clipFrames": {
+        "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        }
+      },
       "fields": [
         "prompt",
         "model",
@@ -1929,6 +2349,7 @@
         "height",
         "numFrames",
         "steps",
+        "turbo",
         "seed",
         "referenceImagePaths",
         "referenceVideoPaths",
@@ -1941,8 +2362,95 @@
       "modelConstraints": {
         "models": [
           "ddalcu/FastH3-Omni-MLX-Serve-8bit",
-          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit"
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit",
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit",
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit"
         ],
+        "packProfiles": {
+          "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+            "kind": "ref2va",
+            "schedule": "pdd_8",
+            "label": "FastH3 Omni 8-bit (8-step PDD student, REF2VA)",
+            "steps": {
+              "default": 8,
+              "min": 8,
+              "max": 8,
+              "fixed": true
+            },
+            "presets": [
+              8
+            ]
+          },
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+            "kind": "ref2va",
+            "schedule": "base",
+            "label": "MiniMax H3 REF2VA 8-bit (character/voice reference base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+            "kind": "ref2va",
+            "schedule": "base",
+            "label": "MiniMax H3 REF2VA 4-bit (character/voice reference base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+            "kind": "ref2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash REF2VA 8-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+            "kind": "ref2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash REF2VA 4-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          }
+        },
         "frames": {
           "min": 124,
           "max": 362,
@@ -1950,7 +2458,363 @@
           "frameRate": 24,
           "frameOffset": 5
         },
-        "note": "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+        "note": "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30, or 4–8 with turbo:true). HyperFlow Flash REF2VA uses 4–16 steps (default 8). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+      }
+    },
+    {
+      "tool": "fasth3_extend",
+      "engine": "mlx",
+      "deployment": "local-mlx",
+      "operation": "extend",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "ddalcu/FastH3-Omni-MLX-Serve-8bit": 3,
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": 3,
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": 3,
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": 3,
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": 3,
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": 0,
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": 0,
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit": 0,
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": 0,
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": 0
+        },
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "conditional_reference",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "backend_dependent_with_subject_references",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "none",
+          "end": "last_frame",
+          "slots": 0
+        },
+        "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+          "start": "none",
+          "slots": 9
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+          "start": "none",
+          "slots": 9
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+          "start": "none",
+          "slots": 9
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+          "start": "none",
+          "slots": 9
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+          "start": "none",
+          "slots": 9
+        }
+      },
+      "clipFrames": {
+        "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+          "min": 123,
+          "max": 361,
+          "step": 17,
+          "offset": 4,
+          "fps": 24
+        }
+      },
+      "fields": [
+        "prompt",
+        "model",
+        "sourceVideoPath",
+        "sourceVideoFrameIndex",
+        "lastFrameImagePath",
+        "width",
+        "height",
+        "numFrames",
+        "steps",
+        "turbo",
+        "generateAudio",
+        "trimOverlap",
+        "seed",
+        "referenceImagePaths",
+        "referenceVideoPaths",
+        "referenceAudioPaths",
+        "trimReferenceVideos",
+        "referenceSize",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "models": [
+          "ddalcu/FastH3-Omni-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit",
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit",
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit",
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit",
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit",
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit",
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit"
+        ],
+        "packProfiles": {
+          "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+            "kind": "ref2va",
+            "schedule": "pdd_8",
+            "label": "FastH3 Omni 8-bit (8-step PDD student, REF2VA)",
+            "steps": {
+              "default": 8,
+              "min": 8,
+              "max": 8,
+              "fixed": true
+            },
+            "presets": [
+              8
+            ]
+          },
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+            "kind": "ref2va",
+            "schedule": "base",
+            "label": "MiniMax H3 REF2VA 8-bit (character/voice reference base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+            "kind": "ref2va",
+            "schedule": "base",
+            "label": "MiniMax H3 REF2VA 4-bit (character/voice reference base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+            "kind": "ref2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash REF2VA 8-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+            "kind": "ref2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash REF2VA 4-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          },
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 FL2VA 8-bit (text/first-last-frame base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 FL2VA 4-bit (text/first-last-frame base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "base",
+            "label": "MiniMax H3 4-bit (MLX-Serve catalog FL2VA base)",
+            "steps": {
+              "default": 30,
+              "min": 16,
+              "max": 50
+            },
+            "turbo": {
+              "default": 4,
+              "min": 4,
+              "max": 8
+            },
+            "presets": [
+              16,
+              30,
+              50
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+            "kind": "fl2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash FL2VA 8-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          },
+          "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+            "kind": "fl2va",
+            "schedule": "flash",
+            "label": "HyperFlow H3 Flash FL2VA 4-bit (few-step two-time DiT)",
+            "steps": {
+              "default": 8,
+              "min": 4,
+              "max": 16
+            },
+            "presets": [
+              4,
+              8
+            ]
+          }
+        },
+        "frames": {
+          "min": 124,
+          "max": 362,
+          "step": 17,
+          "frameRate": 24,
+          "frameOffset": 5
+        },
+        "note": "Local MiniMax H3 clip continuation on MLX-Serve. Extracts the anchor tail frame of sourceVideoPath as first_frame_image and trims the 1-frame leading seam overlap on delivery. Runs on FL2VA packs (optional lastFrameImagePath, non-speaking) or REF2VA packs (up to 9 images, 3 videos, 3 voice samples, 12 total)."
       }
     },
     {

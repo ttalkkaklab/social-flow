@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { nativeAllDeliveries, videoCatalog, voiceReferenceLimit } from './dist/video-registry.js';
 import { HOSTED_VIDEO_ROUTES } from './dist/hosted-video-routes.js';
 import { LOCAL_VIDEO_MODELS } from './dist/local-video-models.js';
-import { LOCAL_H3_MODELS, FASTH3_MAX_RGB_BYTES } from './dist/fasth3-omni.js';
+import { LOCAL_H3_MODELS, LOCAL_H3_FL2VA_MODELS, LOCAL_H3_ALL_MODELS, FASTH3_EXTEND_OVERLAP_FRAMES, FASTH3_MAX_RGB_BYTES } from './dist/fasth3-omni.js';
 import { DESKTOP_SECONDS, LOCAL_DESKTOP_ENGINE } from './dist/ltx-desktop-local.js';
 import { GENAI_MSR_FRAMES } from './dist/astra-genai-video.js';
 import { SEEDANCE_MODEL_SPECS, DEFAULT_SEEDANCE_MODEL } from './dist/seedance-client.js';
@@ -32,7 +32,7 @@ const adapters = Object.fromEntries(catalog.adapters.map(({tool,engine,operation
     ...(['kling','muse','wan'].includes(engine) && {supported:[...models]}),...(overrides.length && {models:Object.fromEntries(overrides)}),
     ...(JSON.stringify(ending)!==JSON.stringify(base.seconds) && {ending})}];
 }));
-const timing = {adapters,LOCAL_H3_MODELS,FASTH3_MAX_RGB_BYTES,DESKTOP_SECONDS,LOCAL_DESKTOP_ENGINE,
+const timing = {adapters,LOCAL_H3_MODELS,LOCAL_H3_FL2VA_MODELS,LOCAL_H3_ALL_MODELS,FASTH3_EXTEND_OVERLAP_FRAMES,FASTH3_MAX_RGB_BYTES,DESKTOP_SECONDS,LOCAL_DESKTOP_ENGINE,
   localFrames:mapValues(LOCAL_VIDEO_MODELS,m=>m.frames), GENAI_MSR_FRAMES,
   seedance:mapValues(SEEDANCE_MODEL_SPECS,m=>m.duration), DEFAULT_SEEDANCE_MODEL,
   minimax:mapValues(MINIMAX_MODELS,m=>m.minSeconds), MINIMAX_MAX_SECONDS, HEYGEN_SECONDS,

@@ -13,7 +13,7 @@ const mode = require('../../storyboard/references/production-mode.js');
 
 /* The two engines we run ourselves (Grok's image_to_video, our LTX-2.5 box). Neither bills per
  * second, so neither belongs in a table whose whole job is to compare per-second prices. */
-const OWN_BOX = ['host', 'astra'];
+const OWN_BOX = ['host', 'astra', 'mlx'];
 
 function previzCuts(win) {
   return (win.SCENES || []).map((s, i) => ({ s, i })).filter(({ s }) =>
@@ -50,6 +50,8 @@ function options(win, { krwPerUsd = 1400 } = {}) {
 function text(result) {
   if (result.host) return result.provider === 'astra'
     ? `videoProvider astra — our own LTX-2.5 box makes the ${result.cuts} cuts at $0; it spends wall clock instead (66-184s a job, one at a time), so the model question does not apply.`
+    : result.provider === 'mlx'
+    ? `videoProvider mlx — local MLX-Serve makes the ${result.cuts} cuts on Apple Silicon at $0; it spends local render time instead, so the per-second price table does not apply.`
     : `videoProvider host — the CLI's own video tool makes the ${result.cuts} cuts at $0 on its allowance; the model question does not apply.`;
   const lines = [`${result.cuts} generated cut(s), budget cap $${result.budgetUsd}`];
   for (const r of result.rows) {

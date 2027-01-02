@@ -16,7 +16,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`ltx-desktop-local`](#ltx-desktop) | `ltx_desktop_text2video` | `ltx_desktop_img2video` | `ltx_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | — |
 | [`ltx-api`](#hosted-ltx-api) | vendor only | `ltx_api_img2video` | `ltx_api_audio2video` | — | retake, extend, HDR, reframe, upscale vendor only |
 | [`mlx`](#local-mlx-serve) LTX-2.5 pack | `ltx_video_generate` | `ltx_video_generate` | vendor only | — | — |
-| [`mlx`](#local-mlx-serve) MiniMax H3 REF2VA and FastH3 Omni | — on these packs | vendor only (FL2VA packs) | — | `fasth3_omni_reference` | — |
+| [`mlx`](#local-mlx-serve) MiniMax H3 (FL2VA, REF2VA, HyperFlow Flash, FastH3 Omni) | `fasth3_text2video` (FL2VA) | `fasth3_img2video` (FL2VA first and/or last frame) | — | `fasth3_omni_reference` (REF2VA) | `fasth3_extend` (FL2VA or REF2VA continuation, 1-frame seam overlap trim) |
 | [`seedance`](#seedance-byteplus-modelark) | `seedance_text2video` | `seedance_img2video` | — | `seedance_reference` | edit, extend (`seedance_reference`, 2.5); draft vendor only |
 | [`minimax`](#minimax-hosted-video-minimax-open-platform) | vendor only | `minimax_img2video` | — | `minimax_reference` | Context-IR, 2K regeneration vendor only |
 | [`heygen`](#heygen) | vendor only | `heygen_img2video` | other HeyGen products, vendor only | `heygen_reference` | — |
@@ -72,7 +72,7 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | `seedance_reference` 2.0 / Fast / Mini | 9 | 3 | 3 | 15 | prompt; portraits by `asset://` | prompt | 3 | 2–15 s per clip, 15 s total | no | `Image N`, `Video N`, `Audio N` |
 | `minimax_reference` | 9 | 3 (plugin sends none) | 3 | 12 | prompt | prompt | 3 voices, 2 characters | 2–15 s per clip, 15 s total | no | `reference image N`, `reference audio N` |
 | `heygen_reference` | 9 | 3 (plugin sends none) | 3 | 15 or 12 (vendor pages differ); plugin 12 | list order | prompt | 3 | unverified | no | `<Picture N>`, `<Audio N>` |
-| `fasth3_omni_reference` | 9 | 3 | 3 | 12 | position in `ref_images` | prompt | 3 | 2–15 s per clip, 15 s per type (plugin) | server accepts both; plugin sends no frames | `<Picture N>`, `<Video N>`, `<Audio N>`; video soundtracks take audio numbers first |
+| `fasth3_omni_reference` / `fasth3_extend` (REF2VA) | 9 | 3 | 3 | 12 | position in `ref_images` | prompt | 3 | 2–15 s per clip, 15 s per type (plugin) | `fasth3_omni_reference` sends untimed guides; `fasth3_extend` pins parent tail frame as `first_frame_image` | `<Picture N>`, `<Video N>`, `<Audio N>`; video soundtracks take audio numbers first |
 | `gemini_omni_reference` | 6 | 0 | 0 | 6 | prompt and image order | generated from prompt | generated voice only | — | opening guide counts toward six | `Image N` |
 | `veo_reference` | 3 asset images of one subject, or 1 style image | 0 | 0 | 3 | one subject per request | none: the model voices from the prompt | model-generated voice only | — | no | none (prose) |
 | `muse_reference` / `muse_extend` | 20 (recommended ≤ 10 distinct subjects) | 5 (≤ 30 s combined with `previous_video`) | 5 | 30 | prompt compact tags (`@ImageN`) | prompt (`@AudioN`) | 5 | 10–12 s recommended (model uses first 30 s) | opening guide counts toward 20 (prompt-guided, not pixel-locked) | `@ImageN`, `@VideoN`, `@AudioN`; `the previous video` for `previous_video` |
@@ -1046,34 +1046,35 @@ fields [1].
 4-bit pack does not. The server refuses it by name otherwise [1][3]. The plugin offers the value for
 any model.
 
-### FastH3 Omni
+### Local MiniMax H3 and FastH3 Omni
 
 #### Models
 
 | Model ID | In plugin | Notes |
 | --- | --- | --- |
-| `ddalcu/FastH3-Omni-MLX-Serve-8bit` | yes (exact ID) | 8-bit conversion of `FastVideo/FastVideo-FastH3-Omni-8-Step-V1` [4]. Pack `tasks:["ref2va"]`, 8-step PDD student. |
-| `ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit` | yes (exact ID) | Full REF2VA base. The plugin uses 30 steps by default and sends no Turbo LoRA. |
-| `ddalcu/MiniMax-H3-FL2VA-MLX-Serve-{8bit,4bit}` | no | Text-to-audio-video and first/last-frame keyframes, plus `chain_windows` 1–6 [1][5]. |
-| `hancheng-ai/HyperFlow-H3-Flash-{FL2VA,REF2VA}-MLX-Serve-{8bit,4bit}` | no | Few-step two-time DiT that MLX-Serve serves [1][5]. |
+| `ddalcu/FastH3-Omni-MLX-Serve-8bit` | yes (`fasth3_omni_reference`, `fasth3_extend`) | 8-bit conversion of `FastVideo/FastVideo-FastH3-Omni-8-Step-V1` [4]. Pack `tasks:["ref2va"]`, fixed 8-step PDD student. |
+| `ddalcu/MiniMax-H3-REF2VA-MLX-Serve-{8bit,4bit}` | yes (`fasth3_omni_reference`, `fasth3_extend`) | Full REF2VA base (`16–50` steps, default `30`, or `4–8` with `turbo:true`). |
+| `ddalcu/MiniMax-H3-FL2VA-MLX-Serve-{8bit,4bit}`, `ddalcu/MiniMax-H3-MLX-Serve-4bit` | yes (`fasth3_text2video`, `fasth3_img2video`, `fasth3_extend`) | Full FL2VA base (`16–50` steps, default `30`, or `4–8` with `turbo:true`) [1][5]. |
+| `hancheng-ai/HyperFlow-H3-Flash-{FL2VA,REF2VA}-MLX-Serve-{8bit,4bit}` | yes (FL2VA: `text`/`image`/`extend`; REF2VA: `reference`/`extend`) | Few-step two-time DiT (`4–16` steps, default `8`) [1][5]. |
 
 #### Calling it
 
-`fasth3_omni_reference` sends `"stream": true`. It reads Server-Sent Events until
+All four `fasth3_*` tools send `"stream": true` and read Server-Sent Events until
 `data: {"type":"complete", …}` or `{"type":"error"}`, with a 90-minute header and body timeout
-[mlx-serve-client.ts](../server/src/mlx-serve-client.ts). A managed scene keeps the native take in
-`.work/fasth3/<plan-id>/native.mp4`. `video_status` with `action:"refresh"` can finish delivery
+[mlx-serve-client.ts](../server/src/mlx-serve-client.ts). A managed scene keeps the untrimmed native take in
+`.work/fasth3/<plan-id>/native.mp4` (`fasth3_extend` renders 1 extra leading anchor frame and trims `[1, 1 + frameCount)` on delivery; `generateAudio:false` mutes `-an` on delivery). `video_status` with `action:"refresh"` can finish delivery
 without a second render [video-routing.ts](../server/src/video-routing.ts).
 
 #### Operations
 
 | Operation | Vendor | Plugin tool |
 | --- | --- | --- |
-| Text-to-video | FL2VA packs only; this pack refuses it | not exposed |
-| Image-to-video (first/last frame) | FL2VA packs; parsed on this pack (see below) | not exposed |
+| Text-to-video | FL2VA packs | `fasth3_text2video` |
+| Image-to-video (first frame, last frame, or both) | FL2VA packs | `fasth3_img2video` |
 | Audio-to-video (supplied track) | no | not exposed |
-| Reference (character consistency) | yes | `fasth3_omni_reference` |
-| Chained windows, turbo | FL2VA / base packs only | not exposed |
+| Reference (character/motion/voice consistency) | REF2VA packs | `fasth3_omni_reference` |
+| Clip continuation (`sourceVideoPath` / `continuation.previousShotId`) | FL2VA & REF2VA packs | `fasth3_extend` |
+| 4-step Turbo LoRA (`turbo:true`, 4–8 steps) | Base MiniMax H3 packs with `turbo_lora.safetensors` | `fasth3_text2video`, `fasth3_img2video`, `fasth3_omni_reference`, `fasth3_extend` |
 
 ##### Text-to-video
 
@@ -1161,7 +1162,7 @@ and `fast` is off for distilled packs [1].
 
 - **Vendor offers, plugin does not expose:**
   - LTX: audio-to-video, `stage2_steps`, CFG/STG scales, LoRAs and `preview`.
-  - H3: the FL2VA and HyperFlow Flash packs, first/last-frame keyframes, `chain_windows` and `turbo`.
+  - H3: internal `chain_windows > 1` (off-grid output length; multi-shot continuations use explicit `fasth3_extend` plans instead).
 - **Mismatches still open:**
   - LTX: the plugin requires a 64 px grid when `pipeline` is omitted, on the belief that the server default is two-stage. The server default is `one_stage` [1].
   - LTX: the plugin accepts prompts up to 32,000 chars, but the server keeps only the last 1,024 tokens [1].

@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "packs": {
+    "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+      "kind": "ref2va",
+      "schedule": "pdd_8",
+      "label": "FastH3 Omni 8-bit (8-step PDD student, REF2VA)",
+      "steps": { "default": 8, "min": 8, "max": 8, "fixed": true },
+      "presets": [8]
+    },
+    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+      "kind": "ref2va",
+      "schedule": "base",
+      "label": "MiniMax H3 REF2VA 8-bit (character/voice reference base)",
+      "steps": { "default": 30, "min": 16, "max": 50 },
+      "turbo": { "default": 4, "min": 4, "max": 8 },
+      "presets": [16, 30, 50]
+    },
+    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+      "kind": "ref2va",
+      "schedule": "base",
+      "label": "MiniMax H3 REF2VA 4-bit (character/voice reference base)",
+      "steps": { "default": 30, "min": 16, "max": 50 },
+      "turbo": { "default": 4, "min": 4, "max": 8 },
+      "presets": [16, 30, 50]
+    },
+    "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+      "kind": "ref2va",
+      "schedule": "flash",
+      "label": "HyperFlow H3 Flash REF2VA 8-bit (few-step two-time DiT)",
+      "steps": { "default": 8, "min": 4, "max": 16 },
+      "presets": [4, 8]
+    },
+    "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+      "kind": "ref2va",
+      "schedule": "flash",
+      "label": "HyperFlow H3 Flash REF2VA 4-bit (few-step two-time DiT)",
+      "steps": { "default": 8, "min": 4, "max": 16 },
+      "presets": [4, 8]
+    },
+    "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit": {
+      "kind": "fl2va",
+      "schedule": "base",
+      "label": "MiniMax H3 FL2VA 8-bit (text/first-last-frame base)",
+      "steps": { "default": 30, "min": 16, "max": 50 },
+      "turbo": { "default": 4, "min": 4, "max": 8 },
+      "presets": [16, 30, 50]
+    },
+    "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit": {
+      "kind": "fl2va",
+      "schedule": "base",
+      "label": "MiniMax H3 FL2VA 4-bit (text/first-last-frame base)",
+      "steps": { "default": 30, "min": 16, "max": 50 },
+      "turbo": { "default": 4, "min": 4, "max": 8 },
+      "presets": [16, 30, 50]
+    },
+    "ddalcu/MiniMax-H3-MLX-Serve-4bit": {
+      "kind": "fl2va",
+      "schedule": "base",
+      "label": "MiniMax H3 4-bit (MLX-Serve catalog FL2VA base)",
+      "steps": { "default": 30, "min": 16, "max": 50 },
+      "turbo": { "default": 4, "min": 4, "max": 8 },
+      "presets": [16, 30, 50]
+    },
+    "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit": {
+      "kind": "fl2va",
+      "schedule": "flash",
+      "label": "HyperFlow H3 Flash FL2VA 8-bit (few-step two-time DiT)",
+      "steps": { "default": 8, "min": 4, "max": 16 },
+      "presets": [4, 8]
+    },
+    "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit": {
+      "kind": "fl2va",
+      "schedule": "flash",
+      "label": "HyperFlow H3 Flash FL2VA 4-bit (few-step two-time DiT)",
+      "steps": { "default": 8, "min": 4, "max": 16 },
+      "presets": [4, 8]
+    }
+  }
+}

@@ -1,18 +1,38 @@
 import { acceptsLocalModel } from './duration-check.js';
 import { buildLtxVideoBody, executeMlxVideo, mlxVideoGenerateSchema, DEFAULT_MLX_VIDEO_FRAMES, MIN_MLX_VIDEO_FRAMES, MAX_MLX_VIDEO_FRAMES, MLX_VIDEO_FRAME_STEP, MLX_VIDEO_FPS } from './mlx-serve-client.js';
-import { buildFasth3Body, fasth3OmniSchema, FASTH3_FRAME_LIMITS, isLocalH3Model } from './fasth3-omni.js';
+import { acceptsLocalH3Model, buildFasth3Body, buildFasth3ExtendBody, buildFasth3Img2VideoBody, buildFasth3Text2VideoBody, FASTH3_EXTEND_OVERLAP_FRAMES, FASTH3_FRAME_LIMITS, fasth3ExtendSchema, fasth3Img2VideoSchema, fasth3OmniSchema, fasth3Text2VideoSchema, isLocalH3Model, } from './fasth3-omni.js';
 /** Strategies describe model behavior; MLX-Serve remains a shared transport. */
 export const LOCAL_VIDEO_MODELS = {
     ltx_video_generate: {
+        family: 'ltx',
         operation: 'text', schema: mlxVideoGenerateSchema, defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
         frames: { min: MIN_MLX_VIDEO_FRAMES, max: MAX_MLX_VIDEO_FRAMES, step: MLX_VIDEO_FRAME_STEP, frameRate: MLX_VIDEO_FPS },
         acceptsModel: (id) => acceptsLocalModel('ltx_video_generate', id),
         prepare: (raw) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw)),
     },
+    fasth3_text2video: {
+        family: 'h3',
+        operation: 'text', schema: fasth3Text2VideoSchema, frames: FASTH3_FRAME_LIMITS, defaultFrames: 124,
+        acceptsModel: (id) => acceptsLocalH3Model('fasth3_text2video', id),
+        prepare: (raw) => buildFasth3Text2VideoBody(fasth3Text2VideoSchema.parse(raw)),
+    },
+    fasth3_img2video: {
+        family: 'h3',
+        operation: 'image', schema: fasth3Img2VideoSchema, frames: FASTH3_FRAME_LIMITS, defaultFrames: 124,
+        acceptsModel: (id) => acceptsLocalH3Model('fasth3_img2video', id),
+        prepare: (raw) => buildFasth3Img2VideoBody(fasth3Img2VideoSchema.parse(raw)),
+    },
     fasth3_omni_reference: {
+        family: 'h3',
         operation: 'reference', schema: fasth3OmniSchema, frames: FASTH3_FRAME_LIMITS, defaultFrames: 124,
         acceptsModel: isLocalH3Model,
         prepare: (raw) => buildFasth3Body(fasth3OmniSchema.parse(raw)),
+    },
+    fasth3_extend: {
+        family: 'h3',
+        operation: 'extend', schema: fasth3ExtendSchema, frames: FASTH3_FRAME_LIMITS, defaultFrames: 124,
+        acceptsModel: (id) => acceptsLocalH3Model('fasth3_extend', id),
+        prepare: (raw) => buildFasth3ExtendBody(fasth3ExtendSchema.parse(raw)),
     },
 };
 export function localVideoStrategy(tool) {
@@ -25,5 +45,9 @@ export async function generateLocalVideo(tool, input) {
         throw new Error('Unknown local video adapter: ' + tool);
     const request = strategy.schema.parse(input);
     const body = strategy.prepare(request);
-    return executeMlxVideo(request, body, strategy.acceptsModel);
+    const trimLeadingFrames = tool === 'fasth3_extend' && request.trimOverlap !== false ? FASTH3_EXTEND_OVERLAP_FRAMES : 0;
+    return executeMlxVideo(request, body, strategy.acceptsModel, {
+        muteAudio: request.generateAudio === false,
+        trimLeadingFrames,
+    });
 }

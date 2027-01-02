@@ -250,12 +250,16 @@ function videoDurationLimits(tool, input = {}) {
     const local = localFrames[tool === "mlx_video_generate" ? "ltx_video_generate" : tool];
     if (!local?.frameRate) return null;
     limits = { ...local };
-    if (tool === "fasth3_omni_reference") {
+    if (["fasth3_text2video", "fasth3_img2video", "fasth3_omni_reference", "fasth3_extend"].includes(tool)) {
       const width = input.width ?? 768, height = input.height ?? 448;
       if (typeof width !== "number" || typeof height !== "number" || width <= 0 || height <= 0)
         throw new Error("Invalid FastH3 dimensions");
       const offset = limits.frameOffset ?? 1;
-      limits.max = offset + limits.step * Math.floor((Math.min(limits.max, Math.floor(FASTH3_MAX_RGB_BYTES / (width * height * 3))) - offset) / limits.step);
+      const nativeMax = offset + limits.step * Math.floor((Math.min(limits.max, Math.floor(FASTH3_MAX_RGB_BYTES / (width * height * 3))) - offset) / limits.step);
+      const overlap = tool === "fasth3_extend" ? timingCatalog().FASTH3_EXTEND_OVERLAP_FRAMES ?? 1 : 0;
+      limits.min = limits.min - overlap;
+      limits.max = nativeMax - overlap;
+      limits.frameOffset = offset - overlap;
     }
   }
   if (limits.frameRate !== void 0 && (typeof limits.frameRate !== "number" || !Number.isFinite(limits.frameRate) || limits.frameRate < 1 || limits.frameRate > 60))
@@ -274,7 +278,11 @@ function assessVideoDuration(tool, input, requiredSeconds) {
 }
 function acceptsLocalModel(tool, id) {
   if (tool === "ltx_video_generate" || tool === "mlx_video_generate") return /ltx/i.test(id);
-  return tool === "fasth3_omni_reference" && timingCatalog().LOCAL_H3_MODELS.includes(id);
+  const catalog = timingCatalog();
+  if (tool === "fasth3_omni_reference") return catalog.LOCAL_H3_MODELS.includes(id);
+  if (tool === "fasth3_text2video" || tool === "fasth3_img2video") return (catalog.LOCAL_H3_FL2VA_MODELS ?? []).includes(id);
+  if (tool === "fasth3_extend") return (catalog.LOCAL_H3_ALL_MODELS ?? catalog.LOCAL_H3_MODELS).includes(id);
+  return false;
 }
 
 // src/prompt-language.ts
@@ -346,44 +354,52 @@ var joinBudget = (maxSeconds, handle, fps) => Math.max(0, maxSeconds - Math.ceil
 var sceneRouteTool = (engine) => Object.entries(timingCatalog().adapters).find(([, a]) => a.engine === engine && a.sceneRoute)?.[0];
 var sceneParts = () => load3(partsPath);
 var takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
+var localH3Shared = () => load3("../../skills/_shared/local-h3.js");
 var H3_DIRECT_OPERATIONS = /* @__PURE__ */ new Set(["text", "image", "reference"]);
 var H3_DIRECT_TOOLS = /* @__PURE__ */ new Set(["astra_genai_text2video", "astra_genai_img2video", "astra_genai_reference"]);
-function sceneVideoTool(selection, operation = selection.operation, explicit = false) {
+function sceneVideoTool(selection, operation = selection.operation, explicit = false, route) {
   if (selection.engine === "astra-genai" && selection.model === "minimax-h3") {
     if (explicit && operation && H3_DIRECT_OPERATIONS.has(operation)) return selectedVideoTool(selection, operation);
     return sceneRouteTool(selection.engine);
   }
-  return sceneRouteTool(selection.engine) ?? selectedVideoTool(selection, operation);
+  const effective = selection.engine === "mlx" ? localH3Shared().renderSelection(selection, { ...route, operation }) : selection;
+  return sceneRouteTool(effective.engine) ?? selectedVideoTool(effective, operation);
 }
-function selectedVideoTool(selection, operation = selection.operation) {
-  if (operation === "image" && selection.engine === "mlx" && selection.model && acceptsLocalModel("ltx_video_generate", selection.model))
+function selectedVideoTool(selection, operation = selection.operation, route) {
+  const effective = selection.engine === "mlx" ? localH3Shared().renderSelection(selection, { ...route, operation }) : selection;
+  if (operation === "image" && effective.engine === "mlx" && effective.model && acceptsLocalModel("ltx_video_generate", effective.model))
     return "ltx_video_generate";
-  if (selection.engine === "astra-genai") {
+  if (effective.engine === "astra-genai") {
     if (operation === "scene") return "astra_genai_scene";
     if (operation === "text") return "astra_genai_text2video";
     if (operation === "image") return "astra_genai_img2video";
-    if (operation === "audio") return selection.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
+    if (operation === "audio") return effective.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
     if (operation === "reference") {
-      return selection.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
+      return effective.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
     }
     return void 0;
   }
-  return Object.entries(timingCatalog().adapters).find(([name, a]) => a.engine === selection.engine && a.operation === operation && (a.engine !== "mlx" || !selection.model || acceptsLocalModel(name, selection.model)))?.[0];
+  return Object.entries(timingCatalog().adapters).find(([name, a]) => a.engine === effective.engine && a.operation === operation && (a.engine !== "mlx" || !effective.model || acceptsLocalModel(name, effective.model)))?.[0];
 }
-function bindSelection(tool, input, selection) {
+function bindSelection(tool, input, selection, route) {
   const adapter = timingCatalog().adapters[tool];
   if (!adapter || adapter.engine !== selection.engine) throw new Error("model_selection_mismatch: tool does not match selected engine");
+  const effective = selection.engine === "mlx" ? localH3Shared().renderSelection(selection, { ...route, operation: adapter.operation }) : selection;
   const local = timingCatalog().localFrames[tool] || tool === "mlx_video_generate";
-  if (local && selection.model && !acceptsLocalModel(tool, selection.model)) throw new Error("model_selection_mismatch: model does not match video adapter");
+  if (local && effective.model && !acceptsLocalModel(tool, effective.model)) throw new Error("model_selection_mismatch: model does not match video adapter");
   const args = { ...input };
   if (tool === "astra_audio2video") {
     if (args.maxAttempts !== void 0 && args.maxAttempts !== 1)
       throw new Error("Managed ASTRA audio permits one submission per request; reconcile it before creating another attempt");
     args.maxAttempts = 1;
   }
-  if (selection.model && tool !== "astra_genai_msr") {
-    if (args.model !== void 0 && args.model !== selection.model) throw new Error("model_selection_mismatch: model differs from saved selection");
-    args.model = selection.model;
+  if (effective.model && tool !== "astra_genai_msr") {
+    if (args.model !== void 0 && args.model !== effective.model) throw new Error("model_selection_mismatch: model differs from saved selection");
+    args.model = effective.model;
+  }
+  if (effective.engine === "mlx" && localH3Shared().localH3Tool(tool)) {
+    if (effective.steps !== void 0 && args.steps === void 0) args.steps = effective.steps;
+    if (effective.turbo !== void 0 && args.turbo === void 0) args.turbo = effective.turbo;
   }
   if (selection.resolution && selection.engine === "astra-genai-desktop" && ["astra_genai_desktop_extend", "astra_genai_desktop_retake"].includes(tool)) {
     const match = /^(\d+)x(\d+)$/.exec(selection.resolution);
@@ -417,7 +433,8 @@ function voicePolicy(tool, selection, route, board, nativeSpeech) {
   if (!tool) return;
   const policy = modelTiming(tool, selection.model);
   const h3 = tool === "astra_genai_scene" && selection.model === "minimax-h3";
-  const all = policy?.all || h3 && (nativeSpeech || board.STORY?.shotBoundaryVersion === 1);
+  const localH3 = localH3Shared().localH3Speaks(tool, selection.model);
+  const all = policy?.all || (h3 || localH3) && (nativeSpeech || board.STORY?.shotBoundaryVersion === 1);
   if (!all && (route.external || route.mode === "conditioned")) return { mode: "external", limit: 0 };
   if (!all && route.mode !== "reference" && tool !== "astra_genai_scene") return;
   if (policy?.voices > 0) return { mode: all ? "native_all" : "physical", limit: policy.voices };
@@ -470,14 +487,15 @@ function joinResolver(board, projected, snapshot, nativeSpeech, selectionError) 
       }
       const candidate = candidateView(scene, takes);
       const route = sceneSpeechRoute(candidate.owner, candidate.cards, selection, false);
-      const tool = sceneVideoTool(selection, route.operation);
+      const effective = selection.engine === "mlx" ? localH3Shared().renderSelection(selection, route) : selection;
+      const tool = sceneVideoTool(selection, route.operation, false, route);
       if (!tool) return unknown("No adapter for the combined operation.");
       if (tool === "astra_genai_scene" && !GENAI_SCENE_MODELS.includes(String(selection.model)))
         return unknown("Unsupported scene model.");
       if (explicit.size && !explicit.has(tool)) return conflict("The combined operation would change an explicit tool.");
-      const joinVoice = voicePolicy(tool, selection, route, board, nativeSpeech);
+      const joinVoice = voicePolicy(tool, effective, route, board, nativeSpeech);
       const fps = candidate.owner.videoDirection?.fps ?? slots[0].fps ?? slots[0].frameRate ?? 24;
-      const args = bindSelection(tool, { fps, frameRate: fps }, selection);
+      const args = bindSelection(tool, { fps, frameRate: fps }, selection, route);
       const h3Extend = !!candidate.owner.videoDirection?.continuation || slots.some((v) => v.continuation);
       let { maxSeconds } = assessVideoDuration(tool, { ...args, h3Extend });
       if (maxSeconds && tool === "astra_genai_scene" && selection.model === "minimax-h3") {
@@ -487,8 +505,11 @@ function joinResolver(board, projected, snapshot, nativeSpeech, selectionError) 
       const facts = { shotIds, tool, operation: route.operation, fps, maxSeconds, joinVoice };
       if (!maxSeconds || takes.some((t) => t.owner.videoDirection?.continuation || t.owner.videoDirection?.audio || t.owner.videoDirection?.sourceVideoPath || t.owner.videoDirection?.motionReferencePaths?.length) || slots.some((v) => v.continuation || v.sourceVideoPath || v.motionReferencePaths?.length))
         return { ...facts, status: "unknown", reason: "Confirm the combined operation and media inputs." };
-      const changed = takes.some((t) => sceneVideoTool(selection, sceneSpeechRoute(t.owner, t.cards, selection, false).operation) !== tool);
-      if (changed && (selection.operation && selection.operation !== route.operation || !compatibleReferences(tool, selection, candidate)))
+      const changed = takes.some((t) => {
+        const r = sceneSpeechRoute(t.owner, t.cards, selection, false);
+        return sceneVideoTool(selection, r.operation, false, r) !== tool;
+      });
+      if (changed && (selection.operation && selection.operation !== route.operation || !compatibleReferences(tool, effective, candidate)))
         return { ...facts, status: "unknown", reason: "Check the combined picture and reference inputs." };
       return { ...facts, status: "verified" };
     } catch (error) {
@@ -573,15 +594,16 @@ function sceneTimingContext(board, episode, only) {
         throw new Error("scene_video_selection_conflict: scene members select different video models or operations");
       }
       const route = sceneSpeechRoute(owner, cards, selection, false);
-      const tool = sceneVideoTool(selection, route.operation);
+      const effective = selection.engine === "mlx" ? localH3Shared().renderSelection(selection, route) : selection;
+      const tool = sceneVideoTool(selection, route.operation, false, route);
       if (tool === "astra_genai_scene" && !GENAI_SCENE_MODELS.includes(String(selection.model)))
         throw new Error("scene_mode_model_unsupported: " + selection.model);
-      const joinVoice = voicePolicy(tool, selection, route, board2, nativeSpeech);
+      const joinVoice = voicePolicy(tool, effective, route, board2, nativeSpeech);
       const video = videoSlot(cards[0]);
       const args = tool ? bindSelection(tool, {
         fps: owner.videoDirection?.fps ?? video?.fps ?? video?.frameRate ?? fps,
         frameRate: owner.videoDirection?.fps ?? video?.frameRate ?? fps
-      }, selection) : {};
+      }, selection, route) : {};
       const pacing = tool === "astra_genai_scene" && selection.model === "minimax-h3" ? owner.videoDirection?.h3Pacing : void 0;
       const h3 = tool === "astra_genai_scene" && selection.model === "minimax-h3";
       const h3Extend = h3 && Boolean(owner.videoDirection?.continuation || cards.some((card) => card.visual?.video?.continuation));

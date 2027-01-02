@@ -11,6 +11,7 @@ const { projectSceneCast, sceneSpeechRoute } = require('./scene-cast.js');
 const { orderedSpeech } = require('../storyboard/references/scene-direction.js');
 const { productionPerformance } = require('./scene-acting.js');
 const { framePlan, imageReferences } = require('../storyboard/references/render-routing.js');
+const localH3 = require('./local-h3.js');
 
 // Read image and performance intent before choosing any provider parameter names.
 function storyboardInputs(members, scene) {
@@ -162,13 +163,21 @@ const operationFor = {
   veo: input => input.frames ? 'image' : input.reference ? 'reference' : 'text',
   muse: input => {
     if (input.continuation && 'previousShotId' in input.continuation)
-      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath or previousVideoId on Muse.');
+      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway or local MLX MiniMax H3; use sourceVideoPath or previousVideoId on Muse.');
     return input.continuation ? 'extend' : input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text';
   },
   wan: input => {
     if (input.continuation && 'previousShotId' in input.continuation)
-      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath on HappyWan.');
+      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway or local MLX MiniMax H3; use sourceVideoPath on HappyWan.');
     return input.continuation ? 'extend' : input.sourceVideo ? 'edit' : input.anySpeech || input.reference || input.motionRefs ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : input.opening ? 'image' : 'text';
+  },
+  mlx: (input, model, choice) => {
+    if (!localH3.isAnyLocalH3Model(model)) return input.frames || input.opening ? 'image' : 'text';
+    const caps = localH3.packsOf(choice ?? { engine: 'mlx', model });
+    if (input.continuation) return 'extend';
+    if (input.spoken || input.reference || input.motionRefs) return caps.ref2va ? 'reference' : (input.frames || input.opening ? 'image' : 'text');
+    if (input.frames || input.opening) return caps.fl2va ? 'image' : 'reference';
+    return caps.fl2va ? 'text' : 'reference';
   },
   kling: (input, model) => model === 'kling-4.5-preview'
     ? (input.frames || input.opening ? 'image' : 'text')
@@ -190,7 +199,7 @@ function selectOperation(choice, members, scene) {
     const media = seedanceMedia(shot);
     return media.omniReferenceTaskType || media.referenceVideoPaths?.length || media.referenceVideoUrls?.length || media.referenceVideoTaskIds?.length || media.referenceAudioPaths?.length;
   })) inputs.reference = true;
-  return { ...choice, operation: operationFor[choice.engine](inputs, choice.model) };
+  return { ...choice, operation: operationFor[choice.engine](inputs, choice.model, choice) };
 }
 
 // Older cards stored subject paths on the video settings. Normalize once so
@@ -262,11 +271,25 @@ function speechRenderSelection(board, shot, episode, fallback) {
   if (owner && authored && cards.some(card => JSON.stringify(choice(card)) !== JSON.stringify(saved)))
     throw new Error('scene_video_selection_conflict: the scene members select different video models or operations');
   const route = owner && sceneSpeechRoute(owner, cards, saved);
+  const nativeEpisodeSpeech = Boolean(episode && nativeSpeechSelected(episode, snapshot));
+  if (nativeEpisodeSpeech && route && saved.engine === 'mlx' && localH3.packsOf(saved).ref2va) {
+    const allSpeakers = [...new Set(cards.flatMap(orderedSpeech).filter(line => line.tts?.trim()).map(line => line.speaker))];
+    if (allSpeakers.length) {
+      Object.assign(route, {
+        speakers: allSpeakers,
+        mode: 'reference',
+        operation: route.operation === 'extend' ? 'extend' : 'reference',
+        external: false,
+        nativeAllDeliveries: true,
+      });
+    }
+  }
   const ungrouped = !saved.operation && fallback?.engine === saved.engine && fallback.operation ?
     {...saved,operation:fallback.operation} : saved;
-  const selection = route ? {...saved,operation:route.operation} : selectOperation(ungrouped, cards);
+  const rawSelection = route ? {...saved,operation:route.operation} : selectOperation(ungrouped, cards, owner);
+  const selection = rawSelection.engine === 'mlx' ? localH3.renderSelection(rawSelection, route) : rawSelection;
   if (snapshot) settings.validateModels({video:saved}, true, true);
-  return {saved, selection, route, owner, cards};
+  return {saved, selection, route, owner, cards, nativeEpisodeSpeech};
 }
 
 function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part = undefined, verifyScene, preview = false, proposal) {
@@ -314,16 +337,23 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   const speechRoute = owner && sceneSpeechRoute(owner, scene ? storedMembers : scenes.filter(card => card.scene === owner.no),
     savedSelection);
   const effectiveOp = speechRoute?.operation ?? savedSelection.operation;
+  const localH3NativeAll = Boolean(scene && savedSelection.engine === 'mlx' && localH3.packsOf(savedSelection).ref2va && nativeSpeechSelected(root, snapshot));
   const nativeAllEngine = Boolean(scene && (
     (savedSelection.engine === 'higgsfield' && savedSelection.model === 'muse_video_2_0') ||
     (savedSelection.engine === 'muse' && ['reference', 'extend'].includes(effectiveOp)) ||
     (savedSelection.engine === 'wan' && effectiveOp === 'reference') ||
     (savedSelection.engine === 'kling' && (savedSelection.model ?? 'kling-4.0') === 'kling-4.0' && effectiveOp === 'reference')
   ));
-  const nativeEpisodeSpeech = (h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot))) || nativeAllEngine;
+  const nativeEpisodeSpeech = (h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot))) || nativeAllEngine || localH3NativeAll;
   if (nativeEpisodeSpeech && speechRoute && !nativeAllEngine) {
     const speakers = [...new Set(storedMembers.flatMap(orderedSpeech).filter(line => line.tts?.trim()).map(line => line.speaker))];
-    if (speakers.length) Object.assign(speechRoute,{speakers,mode:'reference',operation:'reference',external:false});
+    if (speakers.length) Object.assign(speechRoute,{
+      speakers,
+      mode:'reference',
+      operation:localH3NativeAll && speechRoute.operation === 'extend' ? 'extend' : 'reference',
+      external:false,
+      ...(localH3NativeAll ? {nativeAllDeliveries:true} : {}),
+    });
   }
   if (scene && speechRoute?.external) {
     // Keep the original off-screen ownership on the board. The picture has no speaking mouth.
@@ -345,7 +375,8 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     if (!picture) throw new Error('action_composition_required: prepare the opening or changed pose for ' + card.id + ' with shot_image before rendering.');
     return {...card, referenceImage:picture};
   });
-  const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, savedSelection.model, speechRoute?.operation);
+  const effectiveForCast = savedSelection.engine === 'mlx' ? localH3.renderSelection(savedSelection, speechRoute) : savedSelection;
+  const cast = scene && projectSceneCast(scene, sourceCards, board, path.join(root,'storyboard'), savedSelection.engine, speechRoute?.mode === 'conditioned', false, effectiveForCast.model, speechRoute?.operation);
   if (cast) scene = {...scene, videoDirection:cast.direction};
   let members = (cast?.members ?? sourceCards).map(shotWithRefs => {
     const raw = Array.isArray(shotWithRefs.performance) ? {...shotWithRefs, performance:productionPerformance(shotWithRefs.performance)} : shotWithRefs;
@@ -386,10 +417,11 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     }
   }
   const route = speechRoute ? {...savedSelection, operation:speechRoute.operation} : selectOperation(savedSelection, members, scene);
+  const routeForSheets = route.engine === 'mlx' ? localH3.renderSelection(route, speechRoute) : route;
   const omittedSheets = selectionOnly || cast?.frameOnly || members.some(card => card.visual?.video?.referenceLayout) ? undefined :
-    require('./scene-cast.js').projectShotSheets(members, scene, board, path.join(root,'storyboard'), route, preview, nativeEpisodeSpeech);
+    require('./scene-cast.js').projectShotSheets(members, scene, board, path.join(root,'storyboard'), routeForSheets, preview, nativeEpisodeSpeech);
   let authoredTurns;
-  if (scene && (savedSelection.engine === 'gemini-omni' || nativeAllEngine)) {
+  if (scene && (savedSelection.engine === 'gemini-omni' || nativeAllEngine || (localH3NativeAll && speechRoute?.speakers?.length))) {
     const {speechRevision} = require('./speech-contract.js');
     authoredTurns = storedMembers.flatMap(card => orderedSpeech(card).filter(line => line.tts?.trim()).map(line => ({
       shotId:card.id, lineId:line.id, speaker:line.speaker, delivery:line.delivery, voiceoverKind:line.voiceoverKind,
@@ -451,7 +483,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     // A shot unit's frames hold its start image and nothing else (shot-video.js shotCallView).
     const opening = scene.shotUnit ? scene.frames?.start
       : scene.frames?.start ?? first.timeline?.images?.find(p => p.role === 'start')?.path ?? authoredFrames.start;
-    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'gemini-omni', 'seedance', 'higgsfield', 'muse', 'wan', 'kling'].includes(selection.engine) && ['reference', 'extend', 'edit', 'draft_upgrade'].includes(selection.operation))) throw new Error('scene_video_opening_required: select the first member’s opening image');
+    if (!timed && !opening && !['text','audio'].includes(selection.operation) && !(['veo', 'gemini-omni', 'seedance', 'higgsfield', 'muse', 'wan', 'kling', 'mlx'].includes(selection.engine) && ['reference', 'extend', 'edit', 'draft_upgrade'].includes(selection.operation))) throw new Error('scene_video_opening_required: select the first member’s opening image');
     if (scene.videoOpeningSha256 && (opening || scene.frames === undefined)) {
       if (!opening) throw new Error('openingPositions stale: the legacy scene opening is missing');
       const bytes = fs.readFileSync(path.resolve(root, 'storyboard', opening));

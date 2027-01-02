@@ -23,6 +23,8 @@
   function resolveVideoChoice(production, shot, snapshotVideo) {
     const shotId = String(shot.id ?? shot.shot?.id);
     const object = value => value && typeof value === 'object' && !Array.isArray(value);
+    const VIDEO_CHOICE_KEYS = ['engine', 'model', 'resolution', 'host', 'operation', 'steps', 'turbo', 'frameModel', 'frameSteps', 'frameTurbo'];
+    const LOCAL_H3_EXTRA_KEYS = ['steps', 'turbo', 'frameModel', 'frameSteps', 'frameTurbo'];
     let selection = snapshotVideo;
     let source = snapshotVideo ? 'episode_snapshot' : 'legacy_board';
     if (!selection) {
@@ -30,17 +32,26 @@
       const model = v?.model || production.videoModel?.model;
       const engine = ['host', 'astra'].includes(production.videoProvider) ? production.videoProvider : v?.engine || production.videoModel?.engine || engineForModel(model);
       if (!engine) throw new Error('Legacy board has no explicit video selection; do not inherit current workspace defaults');
+      const extra = Object.fromEntries(LOCAL_H3_EXTRA_KEYS.flatMap(k => {
+        const val = v?.[k] !== undefined ? v[k] : production.videoModel?.[k];
+        return val !== undefined ? [[k, val]] : [];
+      }));
       selection = { engine, ...(!['astra', 'host'].includes(engine) && model ? { model } : {}),
         ...(v?.operation || production.videoModel?.operation ? { operation: v?.operation || production.videoModel.operation } : {}),
-        ...(v?.resolution || production.videoModel?.resolution ? { resolution: v?.resolution || production.videoModel?.resolution } : {}) };
+        ...(v?.resolution || production.videoModel?.resolution ? { resolution: v?.resolution || production.videoModel?.resolution } : {}),
+        ...(engine === 'mlx' ? extra : {}) };
     }
     // Preserve pre-existing per-cut and episode choices before applying scoped changes.
     if (snapshotVideo) {
       for (const [choice, origin] of [[production.videoModel, 'board_episode'], [videoSlot(shot), 'board_shot']]) {
         if (!choice || choice.model === 'mixed') continue;
-        if (!choice.engine && !choice.model && !choice.resolution && !choice.operation) continue;
+        if (!VIDEO_CHOICE_KEYS.some(k => choice[k] !== undefined)) continue;
         const engine = choice.engine || (choice.model === selection.model ? selection.engine : engineForModel(choice.model) || selection.engine);
-        const next = { ...(engine === selection.engine ? selection : {}), engine, ...Object.fromEntries(['engine','model','resolution','host','operation'].filter(k => choice[k] !== undefined).map(k => [k, choice[k]])) };
+        const kept = engine !== selection.engine ? {}
+          : (choice.model !== undefined && choice.model !== selection.model)
+            ? Object.fromEntries(Object.entries(selection).filter(([k]) => !LOCAL_H3_EXTRA_KEYS.includes(k)))
+            : selection;
+        const next = { ...kept, engine, ...Object.fromEntries(VIDEO_CHOICE_KEYS.filter(k => choice[k] !== undefined).map(k => [k, choice[k]])) };
 
         if (next.engine === 'astra' && next.model === 'astra') delete next.model;
         if (next.engine === 'host' && next.model === 'host') next.model = 'host-managed';

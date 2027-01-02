@@ -5,6 +5,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const models = require('./model-settings.js');
 const config = require('./project-config.js');
+const localH3 = require('./local-h3.js');
 const { episodeIdentity, sameFolder } = require('./episode-identity.js');
 const SETTINGS_KEYS = ['models', 'videoType', ...config.PROJECT_FIELDS];
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -67,8 +68,10 @@ function status(root) {
   if (saved.status === 'migration_required') missing.push(...saved.retired);
   const paths = saved.config?.project ? layout(root, saved.config.project.channel) : undefined;
   if (paths) for (const [key, file] of Object.entries(paths)) if (!fs.existsSync(file)) missing.push(key);
+  const advice = localH3.missingLocalH3SetupFields(saved.config?.models?.video);
   return {
     ...saved, workspace: root, status: saved.status === 'migration_required' ? 'migration_required' : missing.length ? 'project_setup_required' : 'ready', missing,
+    ...(advice.length ? { advice } : {}),
     paths,
     pendingConnections: Object.entries(saved.config?.sns || {}).filter(([, a]) => a.enabled && a.status !== 'connected').map(([name]) => name),
     connectionNote: 'Saved connection status is historical. Recheck sns_account_check before publishing; setup does not authorize publication.',
@@ -118,7 +121,7 @@ function validateInputSettings(input) {
   if (Object.hasOwn(input, 'models') && !object(input.models)) throw new Error('models must be an object');
 }
 
-function candidate(current, input, request) {
+function candidate(current, input, request, { forNewVideo = false } = {}) {
   validateInputSettings(input);
   if (typeof request !== 'string' || !request.trim()) throw new Error('Record the actual user selection/change request');
   const next = { ...current, ...input, models: { ...current?.models, ...input.models }, version: 1, request, updatedAt: new Date().toISOString() };
@@ -128,7 +131,7 @@ function candidate(current, input, request) {
       return [platform, { ...account, credentialRef: account.credentialRef ?? config.credentialRef(next.project.channel, platform) }];
     }));
   }
-  const missing = config.missingProjectFields(next);
+  const missing = config.missingProjectFields(next, { forNewVideo });
   if (missing.length) throw new Error(`project_setup_required: ${missing.join(', ')}`);
   models.validateConfig(next);
   return next;
@@ -183,7 +186,13 @@ function handoff(snapshot) {
     videoType: c.videoType,
     modelSettings: { source: snapshot.source, revision: snapshot.revision, models: c.models },
     // Saved video selection → the board's episode default (production-mode.md §Persist). host/astra adapters carry the engine name as model.
-    ...(c.models?.video ? { videoModel: { engine: c.models.video.engine, model: ['host', 'astra'].includes(c.models.video.engine) ? c.models.video.engine : c.models.video.model, ...(c.models.video.resolution ? { resolution: c.models.video.resolution } : {}), selection } } : {}),
+    ...(c.models?.video ? { videoModel: {
+      engine: c.models.video.engine,
+      model: ['host', 'astra'].includes(c.models.video.engine) ? c.models.video.engine : c.models.video.model,
+      ...(c.models.video.resolution ? { resolution: c.models.video.resolution } : {}),
+      ...Object.fromEntries(localH3.LOCAL_H3_VIDEO_KEYS.filter(k => c.models.video[k] !== undefined).map(k => [k, c.models.video[k]])),
+      selection,
+    } } : {}),
     ...(c.style ? { style: { ...c.style, selection } } : {}),
     ...(c.production ? { mode: c.production.mode, renderRatioVersion: c.production.renderRatioVersion, selection } : {}),
     ...(c.production?.previzRenderer ? { previz: { renderer: c.production.previzRenderer, selection } } : {}),
@@ -215,6 +224,8 @@ function createEpisode(root, topic) {
   }
   if (fs.existsSync(board)) return { status: 'legacy_episode', episode: dir, note: 'Resume the existing board and its explicit choices; no snapshot or files were rewritten.' };
   if (state.status !== 'ready') throw new Error('migration_required: select a current video model before creating a new episode');
+  const h3Missing = localH3.missingLocalH3SetupFields(saved.config?.models?.video);
+  if (h3Missing.length) throw new Error(`project_setup_required: ${h3Missing.join(', ')} — ask the user to choose local H3 sampling steps and resolution with project_manage update`);
   // This runs under project.lock. Never redirect an authoring call to a different path.
   const key = episodeIdentity(topic);
   for (const entry of fs.readdirSync(state.paths.episodes, { withFileTypes: true })) {
@@ -268,11 +279,12 @@ function manageProject(args) {
     if (args.action === 'update' && (!current.config || !args.expectedRevision || current.revision !== args.expectedRevision)) throw new Error('Settings revision changed or missing; read status again before update');
     if (current.config?.workspace !== root) throw new Error('project_setup_required: workspace — select the project directory first');
     if (!args.settings) {
-      if (args.action !== 'init' || config.missingProjectFields(current.config).length) throw new Error('Initial settings are required');
+      if (args.action !== 'init' || config.missingProjectFields(current.config, { forNewVideo: true }).length) throw new Error('Initial settings are required');
       ensureLayout(root, current.config.project.channel, args.profileMarkdown);
       return status(root);
     }
-    const next = candidate(current.config, args.settings, args.request);
+    const touchesVideo = args.action === 'init' || Boolean(args.settings?.models && Object.hasOwn(args.settings.models, 'video'));
+    const next = candidate(current.config, args.settings, args.request, { forNewVideo: touchesVideo });
     if (current.config?.project?.channel && next.project.channel !== current.config.project.channel) throw new Error('Changing project.channel would redirect existing content; use a separate workspace');
     if (args.action === 'init' && current.config) {
       for (const [kind, choice] of Object.entries(current.config.models || {})) {

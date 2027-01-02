@@ -5813,7 +5813,10 @@ var operations = {
   astra_genai_msr: { ...ordered, writer: "msr" },
   astra_genai_reference: { ...pictureTags, writer: "gatewayH3Ref" },
   minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
+  fasth3_text2video: { ...ordered, writer: "fastH3", cutTiming: "action_beats", allowsGeneratedVoice: true },
+  fasth3_img2video: { ...ordered, writer: "fastH3", cutTiming: "action_beats", allowsGeneratedVoice: true },
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
+  fasth3_extend: { ...pictureTags, writer: "fastH3", allowsGeneratedVoice: true },
   heygen_reference: { ...pictureTags, writer: "heygen" }
 };
 
@@ -6203,7 +6206,7 @@ var sceneContinuationSchema = external_exports.union([
   external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousShotId: external_exports.string().trim().min(1) }).strict()
-]).describe("Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway MiniMax H3). Strict XOR.");
+]).describe("Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway or local MLX MiniMax H3). Strict XOR.");
 var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),

@@ -1186,7 +1186,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load28();
+          load29();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1246,7 +1246,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load28 = function load29() {
+      load29 = function load30() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1263,7 +1263,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load28;
+      module.exports.load = load29;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1299,7 +1299,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load28;
+    var load29;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -28408,7 +28408,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load28;
+    exports.load = load29;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -28544,7 +28544,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load28() {
+    function load29() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -28582,7 +28582,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load28;
+    exports.load = load29;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -28724,7 +28724,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load28() {
+    function load29() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -46042,12 +46042,16 @@ function videoDurationLimits(tool, input = {}) {
     const local3 = localFrames[tool === "mlx_video_generate" ? "ltx_video_generate" : tool];
     if (!local3?.frameRate) return null;
     limits = { ...local3 };
-    if (tool === "fasth3_omni_reference") {
+    if (["fasth3_text2video", "fasth3_img2video", "fasth3_omni_reference", "fasth3_extend"].includes(tool)) {
       const width = input.width ?? 768, height = input.height ?? 448;
       if (typeof width !== "number" || typeof height !== "number" || width <= 0 || height <= 0)
         throw new Error("Invalid FastH3 dimensions");
       const offset = limits.frameOffset ?? 1;
-      limits.max = offset + limits.step * Math.floor((Math.min(limits.max, Math.floor(FASTH3_MAX_RGB_BYTES2 / (width * height * 3))) - offset) / limits.step);
+      const nativeMax = offset + limits.step * Math.floor((Math.min(limits.max, Math.floor(FASTH3_MAX_RGB_BYTES2 / (width * height * 3))) - offset) / limits.step);
+      const overlap = tool === "fasth3_extend" ? timingCatalog().FASTH3_EXTEND_OVERLAP_FRAMES ?? 1 : 0;
+      limits.min = limits.min - overlap;
+      limits.max = nativeMax - overlap;
+      limits.frameOffset = offset - overlap;
     }
   }
   if (limits.frameRate !== void 0 && (typeof limits.frameRate !== "number" || !Number.isFinite(limits.frameRate) || limits.frameRate < 1 || limits.frameRate > 60))
@@ -46056,7 +46060,11 @@ function videoDurationLimits(tool, input = {}) {
 }
 function acceptsLocalModel(tool, id5) {
   if (tool === "ltx_video_generate" || tool === "mlx_video_generate") return /ltx/i.test(id5);
-  return tool === "fasth3_omni_reference" && timingCatalog().LOCAL_H3_MODELS.includes(id5);
+  const catalog = timingCatalog();
+  if (tool === "fasth3_omni_reference") return catalog.LOCAL_H3_MODELS.includes(id5);
+  if (tool === "fasth3_text2video" || tool === "fasth3_img2video") return (catalog.LOCAL_H3_FL2VA_MODELS ?? []).includes(id5);
+  if (tool === "fasth3_extend") return (catalog.LOCAL_H3_ALL_MODELS ?? catalog.LOCAL_H3_MODELS).includes(id5);
+  return false;
 }
 
 // src/prompt-language.ts
@@ -46095,20 +46103,22 @@ function checkVoiceoverDirection(direction, lines, compiled = false) {
 
 // src/timing-check.ts
 var load3 = createRequire4(import.meta.url);
-function selectedVideoTool(selection, operation = selection.operation) {
-  if (operation === "image" && selection.engine === "mlx" && selection.model && acceptsLocalModel("ltx_video_generate", selection.model))
+var localH3Shared = () => load3("../../skills/_shared/local-h3.js");
+function selectedVideoTool(selection, operation = selection.operation, route) {
+  const effective = selection.engine === "mlx" ? localH3Shared().renderSelection(selection, { ...route, operation }) : selection;
+  if (operation === "image" && effective.engine === "mlx" && effective.model && acceptsLocalModel("ltx_video_generate", effective.model))
     return "ltx_video_generate";
-  if (selection.engine === "astra-genai") {
+  if (effective.engine === "astra-genai") {
     if (operation === "scene") return "astra_genai_scene";
     if (operation === "text") return "astra_genai_text2video";
     if (operation === "image") return "astra_genai_img2video";
-    if (operation === "audio") return selection.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
+    if (operation === "audio") return effective.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
     if (operation === "reference") {
-      return selection.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
+      return effective.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
     }
     return void 0;
   }
-  return Object.entries(timingCatalog().adapters).find(([name2, a]) => a.engine === selection.engine && a.operation === operation && (a.engine !== "mlx" || !selection.model || acceptsLocalModel(name2, selection.model)))?.[0];
+  return Object.entries(timingCatalog().adapters).find(([name2, a]) => a.engine === effective.engine && a.operation === operation && (a.engine !== "mlx" || !effective.model || acceptsLocalModel(name2, effective.model)))?.[0];
 }
 
 // node_modules/zod/v3/external.js
@@ -50939,7 +50949,10 @@ var operations = {
   astra_genai_msr: { ...ordered, writer: "msr" },
   astra_genai_reference: { ...pictureTags, writer: "gatewayH3Ref" },
   minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
+  fasth3_text2video: { ...ordered, writer: "fastH3", cutTiming: "action_beats", allowsGeneratedVoice: true },
+  fasth3_img2video: { ...ordered, writer: "fastH3", cutTiming: "action_beats", allowsGeneratedVoice: true },
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
+  fasth3_extend: { ...pictureTags, writer: "fastH3", allowsGeneratedVoice: true },
   heygen_reference: { ...pictureTags, writer: "heygen" }
 };
 function scenePromptProfile(tool, model3) {
@@ -51686,7 +51699,7 @@ var sceneContinuationSchema = external_exports.union([
   external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousShotId: external_exports.string().trim().min(1) }).strict()
-]).describe("Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway MiniMax H3). Strict XOR.");
+]).describe("Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway or local MLX MiniMax H3). Strict XOR.");
 var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
@@ -52720,7 +52733,7 @@ var commerceParitySchema = external_exports.discriminatedUnion("action", [
 ]);
 
 // src/h3-scene.ts
-import { createRequire as createRequire25 } from "node:module";
+import { createRequire as createRequire26 } from "node:module";
 
 // src/media-utils.ts
 import * as fs2 from "node:fs";
@@ -55078,25 +55091,106 @@ async function h3UploadPath(videoFilePath, level = 2) {
 
 // src/fasth3-omni.ts
 import { execFileSync as execFileSync4 } from "node:child_process";
-import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync7, readdirSync as readdirSync2, rmSync as rmSync5, statSync as statSync5 } from "node:fs";
+import { existsSync as existsSync5, mkdtempSync as mkdtempSync2, readFileSync as readFileSync7, readdirSync as readdirSync2, rmSync as rmSync5, statSync as statSync5 } from "node:fs";
+import { createRequire as createRequire21 } from "node:module";
 import { tmpdir } from "node:os";
 import { join as join5 } from "node:path";
+var load14 = createRequire21(import.meta.url);
+var sharedLocalH3 = () => load14("../../skills/_shared/local-h3.js");
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
-var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
-var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
-var isLocalH3Model = (id5) => LOCAL_H3_MODELS.some((model3) => model3 === id5);
+var DEFAULT_LOCAL_H3_FL2VA_MODEL = "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit";
+var LOCAL_H3_MODELS = [
+  "ddalcu/FastH3-Omni-MLX-Serve-8bit",
+  "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+  "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit",
+  "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit",
+  "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit"
+];
+var LOCAL_H3_FL2VA_MODELS = [
+  "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+  "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit",
+  "ddalcu/MiniMax-H3-MLX-Serve-4bit",
+  "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit",
+  "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit"
+];
+var LOCAL_H3_ALL_MODELS = [...LOCAL_H3_MODELS, ...LOCAL_H3_FL2VA_MODELS];
+var LOCAL_H3_PACKS = sharedLocalH3().PACKS;
+var isLocalH3Model = (id5) => sharedLocalH3().isLocalH3Ref2vaModel(id5);
+var localH3PackOf = (id5) => sharedLocalH3().packOf(id5);
+var localH3Speaks = (tool, model3) => sharedLocalH3().localH3Speaks(tool, model3);
+var acceptsLocalH3Model = (tool, id5) => sharedLocalH3().acceptsLocalH3ToolModel(tool, id5);
+var resolveLocalH3RenderSelection = (saved, route) => sharedLocalH3().renderSelection(saved, route);
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
+var FASTH3_EXTEND_OVERLAP_FRAMES = 1;
 var FASTH3_MAX_RGB_BYTES = 256 * 1024 * 1024;
 var MAX_REQUEST_BYTES = 60 * 1024 * 1024;
 var dimension = external_exports.number().int().min(256).max(1536).refine((n) => n % 32 === 0, "Dimensions must be multiples of 32");
 var paths = (max) => external_exports.array(external_exports.string().min(1)).max(max).default([]);
+function defaultStepsFor(model3, turbo) {
+  const pack = localH3PackOf(model3);
+  if (!pack) return 30;
+  return turbo && pack.turbo ? pack.turbo.default : pack.steps.default;
+}
+function refineH3ScheduleAndGrid(v, ctx) {
+  try {
+    sharedLocalH3().checkSteps(v.model, v.steps, v.turbo, "steps");
+  } catch (error) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["steps"], message: error instanceof Error ? error.message : String(error) });
+  }
+  if ((v.numFrames - 5) % 17) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Local H3 frame counts must be 17k+5" });
+  if (v.width !== void 0 && v.height !== void 0 && v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames" });
+  }
+}
+function applyResolvedSteps(v) {
+  const resolved = defaultStepsFor(v.model, v.turbo);
+  const out = { ...v, steps: v.steps ?? resolved };
+  if (v.turbo === void 0) delete out.turbo;
+  return out;
+}
+var fasth3Text2VideoSchema = external_exports.object({
+  prompt: external_exports.string().min(1).max(32e3).describe("English video and diegetic audio prompt; quoted dialogue may use the spoken language."),
+  model: external_exports.enum(LOCAL_H3_FL2VA_MODELS).default(DEFAULT_LOCAL_H3_FL2VA_MODEL).describe("Exact installed MLX-Serve MiniMax H3 FL2VA pack."),
+  width: dimension.default(768).describe("Output width in pixels (multiple of 32 in 256..1536), e.g. 768 or 448."),
+  height: dimension.default(448).describe("Output height in pixels (multiple of 32 in 256..1536), e.g. 448 or 768."),
+  numFrames: external_exports.number().int().min(124).max(362).default(124).describe("Exact 17k+5 frame count at 24 fps in 124..362; RGB output must fit 256 MiB."),
+  steps: external_exports.number().int().min(4).max(50).optional().describe("Sampling steps: 16\u201350 on base FL2VA (default 30), 4\u20138 with turbo:true (default 4), or 4\u201316 on HyperFlow Flash (default 8)."),
+  turbo: external_exports.boolean().optional().describe("Enable 4-step Turbo LoRA (requires turbo_lora.safetensors in a base FL2VA pack folder)."),
+  generateAudio: external_exports.boolean().optional().describe("Keep native 32 kHz stereo audio (default true); false mutes the delivered MP4 losslessly."),
+  seed: external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().describe("Reproducible seed, e.g. 2026."),
+  outputPath: external_exports.string().optional().describe("Output directory, e.g. /tmp/video-test."),
+  filename: bareFilenameSchema("video").optional().describe("MP4 filename, e.g. fasth3-t2v.mp4.")
+}).strict().transform(applyResolvedSteps).superRefine((v, ctx) => {
+  refineH3ScheduleAndGrid(v, ctx);
+});
+var fasth3Img2VideoSchema = external_exports.object({
+  prompt: external_exports.string().min(1).max(32e3).describe("English motion and sound prompt anchored to the provided first and/or last frame."),
+  model: external_exports.enum(LOCAL_H3_FL2VA_MODELS).default(DEFAULT_LOCAL_H3_FL2VA_MODEL).describe("Exact installed MLX-Serve MiniMax H3 FL2VA pack."),
+  firstFrameImagePath: external_exports.string().min(1).optional().describe("Local PNG/JPEG path pinned as the opening frame (1:4..4:1 aspect ratio)."),
+  lastFrameImagePath: external_exports.string().min(1).optional().describe("Local PNG/JPEG path pinned as the closing frame (1:4..4:1 aspect ratio; allowed alone or with firstFrameImagePath)."),
+  width: dimension.default(768).describe("Output width in pixels (multiple of 32 in 256..1536), e.g. 768 or 448."),
+  height: dimension.default(448).describe("Output height in pixels (multiple of 32 in 256..1536), e.g. 448 or 768."),
+  numFrames: external_exports.number().int().min(124).max(362).default(124).describe("Exact 17k+5 frame count at 24 fps in 124..362; RGB output must fit 256 MiB."),
+  steps: external_exports.number().int().min(4).max(50).optional().describe("Sampling steps: 16\u201350 on base FL2VA (default 30), 4\u20138 with turbo:true (default 4), or 4\u201316 on HyperFlow Flash (default 8)."),
+  turbo: external_exports.boolean().optional().describe("Enable 4-step Turbo LoRA (requires turbo_lora.safetensors in a base FL2VA pack folder)."),
+  generateAudio: external_exports.boolean().optional().describe("Keep native 32 kHz stereo audio (default true); false mutes the delivered MP4 losslessly."),
+  seed: external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().describe("Reproducible seed, e.g. 2026."),
+  outputPath: external_exports.string().optional().describe("Output directory, e.g. /tmp/video-test."),
+  filename: bareFilenameSchema("video").optional().describe("MP4 filename, e.g. fasth3-i2v.mp4.")
+}).strict().transform(applyResolvedSteps).superRefine((v, ctx) => {
+  refineH3ScheduleAndGrid(v, ctx);
+  if (!v.firstFrameImagePath && !v.lastFrameImagePath) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Local H3 image-to-video requires firstFrameImagePath, lastFrameImagePath, or both" });
+  }
+});
 var fasth3OmniSchema = external_exports.object({
   prompt: external_exports.string().min(1).max(32e3).describe("Scene and sound, e.g. The person in <Picture 1> waves; birds chirp. References are numbered per type."),
   model: external_exports.enum(LOCAL_H3_MODELS).default(FASTH3_OMNI_MODEL).describe("Exact installed MLX-Serve reference pack. Omit only for FastH3 Omni."),
   width: dimension.default(768).describe("Output width in pixels, e.g. 768."),
   height: dimension.default(448).describe("Output height in pixels, e.g. 448."),
   numFrames: external_exports.number().int().min(124).max(362).default(124).describe("Exact 17k+5 frame count at 24 fps, e.g. 124, 243, 362; RGB output must fit 256 MiB."),
-  steps: external_exports.union([external_exports.literal(8), external_exports.number().int().min(16).max(50)]).optional().describe("FastH3 Omni uses 8. MiniMax H3 REF2VA uses 16\u201350, default 30."),
+  steps: external_exports.number().int().min(4).max(50).optional().describe("FastH3 Omni uses 8. MiniMax H3 REF2VA uses 16\u201350 (default 30, or 4\u20138 with turbo:true). HyperFlow Flash REF2VA uses 4\u201316 (default 8)."),
+  turbo: external_exports.boolean().optional().describe("Enable 4-step Turbo LoRA on base MiniMax H3 REF2VA packs (requires turbo_lora.safetensors)."),
   seed: external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().describe("Reproducible seed, e.g. 2026."),
   referenceImagePaths: paths(9).describe('Ordered PNG/JPEG paths, e.g. ["/tmp/character.png"]; <Picture 1> etc.'),
   referenceVideoPaths: paths(3).describe('Ordered local video paths, e.g. ["/tmp/motion.mp4"]; 2\u201315 seconds each, 15 seconds total. Video sound is included.'),
@@ -55105,14 +55199,52 @@ var fasth3OmniSchema = external_exports.object({
   referenceSize: external_exports.enum(["match", "max"]).default("match").describe("match caps references to output area; max preserves more detail at higher memory/time cost."),
   outputPath: external_exports.string().optional().describe("Output directory, e.g. /tmp/video-test."),
   filename: bareFilenameSchema("video").optional().describe("MP4 filename, e.g. fasth3.mp4.")
-}).strict().transform((v) => ({ ...v, steps: v.steps ?? (v.model === FASTH3_OMNI_MODEL ? 8 : 30) })).superRefine((v, ctx) => {
-  if (v.model === FASTH3_OMNI_MODEL !== (v.steps === 8))
-    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["steps"], message: "FastH3 Omni requires 8 steps. MiniMax H3 REF2VA requires 16\u201350 steps." });
+}).strict().transform(applyResolvedSteps).superRefine((v, ctx) => {
+  refineH3ScheduleAndGrid(v, ctx);
   const issue = (message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
   if (!(v.referenceImagePaths.length + v.referenceVideoPaths.length)) issue("Local H3 needs at least one image or video reference");
   if (v.referenceImagePaths.length + v.referenceVideoPaths.length + v.referenceAudioPaths.length > 12) issue("At most twelve reference files are supported");
-  if ((v.numFrames - 5) % 17) issue("Local H3 frame counts must be 17k+5");
-  if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
+});
+var fasth3ExtendSchema = external_exports.object({
+  prompt: external_exports.string().min(1).max(32e3).describe("Continuation action, camera, and spoken dialogue starting immediately from the parent video tail frame."),
+  model: external_exports.enum(LOCAL_H3_ALL_MODELS).default(DEFAULT_LOCAL_H3_FL2VA_MODEL).describe("Installed MLX-Serve MiniMax H3 FL2VA (silent/frame-pinned) or REF2VA (character/voice reference) pack."),
+  sourceVideoPath: external_exports.string().min(1).describe("Local parent MP4/MOV video clip whose tail frame anchors this continuation."),
+  sourceVideoFrameIndex: external_exports.number().int().nonnegative().optional().describe("Exact 0-based frame index of sourceVideoPath to continue from; defaults to the clip last frame."),
+  lastFrameImagePath: external_exports.string().min(1).optional().describe("Optional closing frame PNG/JPEG anchor (FL2VA packs only)."),
+  width: dimension.optional().describe("Output width in pixels; defaults to and must match sourceVideoPath width."),
+  height: dimension.optional().describe("Output height in pixels; defaults to and must match sourceVideoPath height."),
+  numFrames: external_exports.number().int().min(124).max(362).default(124).describe("Exact 17k+5 native frame count at 24 fps (124..362), including the 1-frame leading seam overlap."),
+  steps: external_exports.number().int().min(4).max(50).optional().describe("Sampling steps for the selected pack (8 for FastH3 Omni, 16\u201350 or 4\u20138 turbo for base H3, 4\u201316 for HyperFlow Flash)."),
+  turbo: external_exports.boolean().optional().describe("Enable 4-step Turbo LoRA on base MiniMax H3 packs."),
+  generateAudio: external_exports.boolean().optional().describe("Keep native 32 kHz stereo audio (default true); false mutes non-speaking FL2VA continuations."),
+  trimOverlap: external_exports.boolean().optional().describe("Trim the 1-frame leading overlap on standalone output so frame 0 is the first new frame (default true)."),
+  seed: external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().describe("Reproducible seed, e.g. 2026."),
+  referenceImagePaths: paths(9).describe("Ordered PNG/JPEG character/guide paths (<Picture 1>..) when extending on a REF2VA pack."),
+  referenceVideoPaths: paths(3).describe("Ordered motion reference clips (<Video 1>..) when extending on a REF2VA pack."),
+  referenceAudioPaths: paths(3).describe("Ordered speaker voice samples (<Audio 1>..) when extending on a REF2VA pack."),
+  trimReferenceVideos: external_exports.boolean().default(false).describe("Allow trimming reference video tails to output length and the 17k+5 ladder."),
+  referenceSize: external_exports.enum(["match", "max"]).default("match").describe("Reference detail policy on REF2VA packs."),
+  outputPath: external_exports.string().optional().describe("Output directory, e.g. /tmp/video-test."),
+  filename: bareFilenameSchema("video").optional().describe("MP4 filename, e.g. fasth3-extend.mp4.")
+}).strict().transform(applyResolvedSteps).superRefine((v, ctx) => {
+  if (v.width === void 0 !== (v.height === void 0)) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Send width and height together or omit both to inherit sourceVideoPath dimensions" });
+  }
+  refineH3ScheduleAndGrid(v, ctx);
+  const pack = localH3PackOf(v.model);
+  const hasRefs = v.referenceImagePaths.length + v.referenceVideoPaths.length + v.referenceAudioPaths.length > 0;
+  if (pack?.kind === "fl2va" && hasRefs) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `${v.model} is an FL2VA pack and does not accept referenceImagePaths, referenceVideoPaths, or referenceAudioPaths` });
+  }
+  if (pack?.kind === "ref2va" && v.lastFrameImagePath) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `${v.model} is a REF2VA pack and does not support lastFrameImagePath; choose an FL2VA pack for pinned closing frames` });
+  }
+  if (v.referenceAudioPaths.length > 0 && v.generateAudio === false) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "generateAudio:false cannot be combined with referenceAudioPaths" });
+  }
+  if (v.referenceImagePaths.length + v.referenceVideoPaths.length + v.referenceAudioPaths.length > 12) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "At most twelve reference files are supported" });
+  }
 });
 function probe2(file2) {
   const data = JSON.parse(execFileSync4("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
@@ -55120,13 +55252,78 @@ function probe2(file2) {
   if (!Number.isFinite(duration3) || duration3 < 2 || duration3 > 15) throw new Error("Reference media must be 2\u201315 seconds: " + file2);
   return { duration: duration3, hasAudio: data.streams?.some((s2) => s2.codec_type === "audio") === true };
 }
+function probeLocalVideoFrames(file2) {
+  if (!existsSync5(file2)) throw new Error("extend_parent_missing: source video not found: " + file2);
+  const data = JSON.parse(execFileSync4("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    "v:0",
+    "-count_frames",
+    "-show_entries",
+    "stream=width,height,nb_read_frames,nb_frames,avg_frame_rate,r_frame_rate",
+    "-of",
+    "json",
+    file2
+  ], { encoding: "utf8", timeout: 3e4 }));
+  const stream = data.streams?.[0];
+  const width = Number(stream?.width), height = Number(stream?.height);
+  const frames = Number(stream?.nb_read_frames ?? stream?.nb_frames);
+  const rateParts = String(stream?.avg_frame_rate || stream?.r_frame_rate || "24/1").split("/").map(Number);
+  const fps = rateParts.length === 2 && rateParts[1] > 0 ? rateParts[0] / rateParts[1] : 24;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || !Number.isInteger(frames) || frames < 1) {
+    throw new Error("extend_parent_invalid: could not read video geometry and frame count from " + file2);
+  }
+  return { width, height, frames, fps };
+}
 function ffmpeg2(args) {
   execFileSync4("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
 }
-function buildFasth3Body(raw) {
-  const r2 = fasth3OmniSchema.parse(raw);
-  const temp = mkdtempSync2(join5(tmpdir(), "fasth3-refs-"));
-  let encodedBytes = 0;
+function checkKeyframeImage(file2, label2) {
+  if (!existsSync5(file2)) throw new Error(`${label2} not found: ${file2}`);
+  if (statSync5(file2).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error(`${label2} exceeds upload limit`);
+  const meta = readImageMetadata(file2);
+  if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error(`Local H3 ${label2} must be PNG or JPEG`);
+  const ratio = meta.width / meta.height;
+  if (!(ratio >= 0.25 && ratio <= 4)) throw new Error(`Local H3 ${label2} aspect ratio must stay between 1:4 and 4:1`);
+  return readFileSync7(file2).toString("base64");
+}
+function buildFasth3Text2VideoBody(raw) {
+  const r2 = fasth3Text2VideoSchema.parse(raw);
+  return {
+    stream: true,
+    model: r2.model,
+    prompt: r2.prompt,
+    width: r2.width,
+    height: r2.height,
+    num_frames: r2.numFrames,
+    steps: r2.steps,
+    ...r2.turbo ? { turbo: true } : {},
+    ...r2.seed === void 0 ? {} : { seed: r2.seed }
+  };
+}
+function buildFasth3Img2VideoBody(raw) {
+  const r2 = fasth3Img2VideoSchema.parse(raw);
+  const first = r2.firstFrameImagePath ? checkKeyframeImage(r2.firstFrameImagePath, "firstFrameImagePath") : void 0;
+  const last = r2.lastFrameImagePath ? checkKeyframeImage(r2.lastFrameImagePath, "lastFrameImagePath") : void 0;
+  const encodedBytes = (first?.length ?? 0) + (last?.length ?? 0);
+  if (encodedBytes > MAX_REQUEST_BYTES - 64e3) throw new Error("Keyframe payload exceeds the 60 MiB upload limit");
+  return {
+    stream: true,
+    model: r2.model,
+    prompt: r2.prompt,
+    width: r2.width,
+    height: r2.height,
+    num_frames: r2.numFrames,
+    steps: r2.steps,
+    ...r2.turbo ? { turbo: true } : {},
+    ...r2.seed === void 0 ? {} : { seed: r2.seed },
+    ...first ? { first_frame_image: first } : {},
+    ...last ? { last_frame_image: last } : {}
+  };
+}
+function encodeReferences(temp, r2, initialEncodedBytes = 0) {
+  let encodedBytes = initialEncodedBytes;
   const encode = (file2) => {
     encodedBytes += 4 * Math.ceil(statSync5(file2).size / 3);
     if (encodedBytes > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference payload exceeds the 60 MiB upload limit");
@@ -55137,30 +55334,36 @@ function buildFasth3Body(raw) {
     ffmpeg2(["-i", file2, "-vn", "-ar", "32000", "-ac", "2", "-c:a", "pcm_s16le", ...seconds2 === void 0 ? [] : ["-t", String(seconds2)], target]);
     return encode(target);
   };
+  const images = r2.referenceImagePaths.map((file2) => {
+    if (statSync5(file2).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference image exceeds upload limit");
+    const meta = readImageMetadata(file2);
+    if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("Local H3 reference images must be PNG or JPEG");
+    return encode(file2);
+  });
+  let videoSeconds2 = 0;
+  const videos = r2.referenceVideoPaths.map((file2, i2) => {
+    const meta = probe2(file2);
+    videoSeconds2 += meta.duration;
+    if (videoSeconds2 > 15) throw new Error("Reference videos exceed fifteen seconds total");
+    const prefix = `video-${i2}-`;
+    ffmpeg2(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join5(temp, prefix + "%04d.jpg")]);
+    const files = readdirSync2(temp).filter((f3) => f3.startsWith(prefix)).sort();
+    const count2 = Math.min(files.length, r2.numFrames);
+    const accepted2 = count2 - (count2 - 5) % 17;
+    if (accepted2 < 5) throw new Error("Reference video has too few decoded frames");
+    if (accepted2 < files.length && !r2.trimReferenceVideos) throw new Error("Reference video must fit the requested output frame count and 17k+5 ladder; trim it explicitly before submitting");
+    return { frames: files.slice(0, accepted2).map((f3) => encode(join5(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
+  });
+  const audioSeconds = r2.referenceAudioPaths.reduce((sum, file2) => sum + probe2(file2).duration, 0);
+  if (audioSeconds > 15) throw new Error("Reference audio clips exceed fifteen seconds total");
+  const audios = r2.referenceAudioPaths.map((file2, i2) => audio(file2, `audio-${i2}`));
+  return { images, videos, audios };
+}
+function buildFasth3Body(raw) {
+  const r2 = fasth3OmniSchema.parse(raw);
+  const temp = mkdtempSync2(join5(tmpdir(), "fasth3-refs-"));
   try {
-    const images = r2.referenceImagePaths.map((file2) => {
-      if (statSync5(file2).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference image exceeds upload limit");
-      const meta = readImageMetadata(file2);
-      if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("Local H3 reference images must be PNG or JPEG");
-      return encode(file2);
-    });
-    let videoSeconds2 = 0;
-    const videos = r2.referenceVideoPaths.map((file2, i2) => {
-      const meta = probe2(file2);
-      videoSeconds2 += meta.duration;
-      if (videoSeconds2 > 15) throw new Error("Reference videos exceed fifteen seconds total");
-      const prefix = `video-${i2}-`;
-      ffmpeg2(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join5(temp, prefix + "%04d.jpg")]);
-      const files = readdirSync2(temp).filter((f3) => f3.startsWith(prefix)).sort();
-      const count2 = Math.min(files.length, r2.numFrames);
-      const accepted2 = count2 - (count2 - 5) % 17;
-      if (accepted2 < 5) throw new Error("Reference video has too few decoded frames");
-      if (accepted2 < files.length && !r2.trimReferenceVideos) throw new Error("Reference video must fit the requested output frame count and 17k+5 ladder; trim it explicitly before submitting");
-      return { frames: files.slice(0, accepted2).map((f3) => encode(join5(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
-    });
-    const audioSeconds = r2.referenceAudioPaths.reduce((sum, file2) => sum + probe2(file2).duration, 0);
-    if (audioSeconds > 15) throw new Error("Reference audio clips exceed fifteen seconds total");
-    const audios = r2.referenceAudioPaths.map((file2, i2) => audio(file2, `audio-${i2}`));
+    const { images, videos, audios } = encodeReferences(temp, r2);
     return {
       stream: true,
       model: r2.model,
@@ -55169,6 +55372,7 @@ function buildFasth3Body(raw) {
       height: r2.height,
       num_frames: r2.numFrames,
       steps: r2.steps,
+      ...r2.turbo ? { turbo: true } : {},
       ...r2.seed === void 0 ? {} : { seed: r2.seed },
       ref_image_size: r2.referenceSize,
       ref_images: images,
@@ -55179,9 +55383,72 @@ function buildFasth3Body(raw) {
     rmSync5(temp, { recursive: true, force: true });
   }
 }
+function buildFasth3ExtendBody(raw) {
+  const r2 = fasth3ExtendSchema.parse(raw);
+  const sourceMeta = probeLocalVideoFrames(r2.sourceVideoPath);
+  const width = r2.width ?? sourceMeta.width;
+  const height = r2.height ?? sourceMeta.height;
+  if (width !== sourceMeta.width || height !== sourceMeta.height) {
+    throw new Error(`extend_parent_dimensions: source video is ${sourceMeta.width}x${sourceMeta.height}, request expects ${width}x${height}`);
+  }
+  if (width < 256 || width > 1536 || height < 256 || height > 1536 || width % 32 !== 0 || height % 32 !== 0) {
+    throw new Error(`extend_parent_dimensions: source video ${width}x${height} must be multiples of 32 in 256..1536`);
+  }
+  if (width * height * r2.numFrames * 3 > FASTH3_MAX_RGB_BYTES) {
+    throw new Error("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
+  }
+  const frameIndex = r2.sourceVideoFrameIndex ?? sourceMeta.frames - 1;
+  if (frameIndex < 0 || frameIndex >= sourceMeta.frames) {
+    throw new Error(`extend_parent_invalid: sourceVideoFrameIndex ${frameIndex} is outside source video frames (0..${sourceMeta.frames - 1})`);
+  }
+  const temp = mkdtempSync2(join5(tmpdir(), "fasth3-extend-"));
+  try {
+    const anchorPng = join5(temp, "anchor.png");
+    ffmpeg2(["-i", r2.sourceVideoPath, "-vf", `select='eq(n\\,${frameIndex})'`, "-frames:v", "1", anchorPng]);
+    if (!existsSync5(anchorPng)) throw new Error("extend_parent_invalid: failed to extract anchor frame from " + r2.sourceVideoPath);
+    const first = checkKeyframeImage(anchorPng, "sourceVideoPath anchor frame");
+    const last = r2.lastFrameImagePath ? checkKeyframeImage(r2.lastFrameImagePath, "lastFrameImagePath") : void 0;
+    const pack = localH3PackOf(r2.model);
+    if (pack?.kind === "ref2va") {
+      const { images, videos, audios } = encodeReferences(temp, r2, first.length);
+      const refImages = images.length + videos.length > 0 ? images : [first];
+      return {
+        stream: true,
+        model: r2.model,
+        prompt: r2.prompt,
+        width,
+        height,
+        num_frames: r2.numFrames,
+        steps: r2.steps,
+        ...r2.turbo ? { turbo: true } : {},
+        ...r2.seed === void 0 ? {} : { seed: r2.seed },
+        first_frame_image: first,
+        ref_image_size: r2.referenceSize,
+        ref_images: refImages,
+        ref_videos: videos,
+        ref_audios: audios
+      };
+    }
+    return {
+      stream: true,
+      model: r2.model,
+      prompt: r2.prompt,
+      width,
+      height,
+      num_frames: r2.numFrames,
+      steps: r2.steps,
+      ...r2.turbo ? { turbo: true } : {},
+      ...r2.seed === void 0 ? {} : { seed: r2.seed },
+      first_frame_image: first,
+      ...last ? { last_frame_image: last } : {}
+    };
+  } finally {
+    rmSync5(temp, { recursive: true, force: true });
+  }
+}
 
 // src/scene-video.ts
-import { createRequire as createRequire24 } from "node:module";
+import { createRequire as createRequire25 } from "node:module";
 
 // src/ltx-api-video.ts
 import { execFileSync as execFileSync5 } from "node:child_process";
@@ -57750,7 +58017,7 @@ async function generateWanVideo(tool, rawArgs, ctx = {}) {
 // src/kling-video.ts
 import { createHash as createHash9, randomUUID as randomUUID5 } from "node:crypto";
 import { execFileSync as execFileSync10 } from "node:child_process";
-import { existsSync as existsSync5, readFileSync as readFileSync13, realpathSync as realpathSync5, statSync as statSync9 } from "node:fs";
+import { existsSync as existsSync6, readFileSync as readFileSync13, realpathSync as realpathSync5, statSync as statSync9 } from "node:fs";
 import path8, { basename as basename9 } from "node:path";
 var KLING_V4_TEXT_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
 var KLING_ALL_ASPECT_RATIOS = ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
@@ -59289,10 +59556,10 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire21 } from "node:module";
+import { createRequire as createRequire22 } from "node:module";
 
 // src/mlx-serve-client.ts
-import { existsSync as existsSync6, mkdtempSync as mkdtempSync3, readFileSync as readFileSync14, rmSync as rmSync6, writeFileSync as writeFileSync5 } from "node:fs";
+import { existsSync as existsSync7, mkdtempSync as mkdtempSync3, readFileSync as readFileSync14, rmSync as rmSync6, writeFileSync as writeFileSync5 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
 var MLX_LOAD_TIMEOUT_MS = 10 * 6e4;
 var MLX_IMAGE_TIMEOUT_MS = 15 * 6e4;
@@ -59463,7 +59730,7 @@ function videoMemoryMessage(width, height, frames) {
   return `Decoded RGB would be ~${mb}MB (${width}\xD7${height}\xD7${frames}\xD73), over the ${cap}MB cap. Drop frames or canvas \u2014 1088\xD71920 at 8s/24fps is ~1.2GB and is refused. The default 768\xD71280\xD7${DEFAULT_MLX_VIDEO_FRAMES} stays under the cap.`;
 }
 function fileToBase64(filePath) {
-  if (!existsSync6(filePath)) return { ok: false, error: `File not found: ${filePath}` };
+  if (!existsSync7(filePath)) return { ok: false, error: `File not found: ${filePath}` };
   try {
     return { ok: true, b64: readFileSync14(filePath).toString("base64") };
   } catch (error) {
@@ -59498,6 +59765,7 @@ function buildLtxVideoBody(request) {
 // src/local-video-models.ts
 var LOCAL_VIDEO_MODELS = {
   ltx_video_generate: {
+    family: "ltx",
     operation: "text",
     schema: mlxVideoGenerateSchema,
     defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
@@ -59505,13 +59773,41 @@ var LOCAL_VIDEO_MODELS = {
     acceptsModel: (id5) => acceptsLocalModel("ltx_video_generate", id5),
     prepare: (raw) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw))
   },
+  fasth3_text2video: {
+    family: "h3",
+    operation: "text",
+    schema: fasth3Text2VideoSchema,
+    frames: FASTH3_FRAME_LIMITS,
+    defaultFrames: 124,
+    acceptsModel: (id5) => acceptsLocalH3Model("fasth3_text2video", id5),
+    prepare: (raw) => buildFasth3Text2VideoBody(fasth3Text2VideoSchema.parse(raw))
+  },
+  fasth3_img2video: {
+    family: "h3",
+    operation: "image",
+    schema: fasth3Img2VideoSchema,
+    frames: FASTH3_FRAME_LIMITS,
+    defaultFrames: 124,
+    acceptsModel: (id5) => acceptsLocalH3Model("fasth3_img2video", id5),
+    prepare: (raw) => buildFasth3Img2VideoBody(fasth3Img2VideoSchema.parse(raw))
+  },
   fasth3_omni_reference: {
+    family: "h3",
     operation: "reference",
     schema: fasth3OmniSchema,
     frames: FASTH3_FRAME_LIMITS,
     defaultFrames: 124,
     acceptsModel: isLocalH3Model,
     prepare: (raw) => buildFasth3Body(fasth3OmniSchema.parse(raw))
+  },
+  fasth3_extend: {
+    family: "h3",
+    operation: "extend",
+    schema: fasth3ExtendSchema,
+    frames: FASTH3_FRAME_LIMITS,
+    defaultFrames: 124,
+    acceptsModel: (id5) => acceptsLocalH3Model("fasth3_extend", id5),
+    prepare: (raw) => buildFasth3ExtendBody(fasth3ExtendSchema.parse(raw))
   }
 };
 function localVideoStrategy(tool) {
@@ -59796,7 +60092,10 @@ var DURATION_TOOLS = [
   "astra_genai_reference",
   "mlx_video_generate",
   "ltx_video_generate",
+  "fasth3_text2video",
+  "fasth3_img2video",
   "fasth3_omni_reference",
+  "fasth3_extend",
   ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool) => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds),
   "minimax_img2video",
   "minimax_reference",
@@ -59811,8 +60110,11 @@ function resolveVideoDuration(tool, input) {
   }
   const timing2 = (0, import_video_duration2.minimumDuration)(input.requiredSeconds, videoDurationLimits(tool, input));
   const { requiredSeconds: _required, ...args } = input;
-  if (timing2.numFrames !== void 0) args.numFrames = timing2.numFrames;
-  else args.durationSeconds = timing2.durationSeconds;
+  if (timing2.numFrames !== void 0) {
+    args.numFrames = timing2.numFrames + (tool === "fasth3_extend" ? 1 : 0);
+  } else {
+    args.durationSeconds = timing2.durationSeconds;
+  }
   return { args, timing: timing2 };
 }
 
@@ -59883,7 +60185,7 @@ var heygenReferenceSchema = external_exports.object({
 });
 
 // src/video-registry.ts
-var load14 = createRequire21(import.meta.url);
+var load15 = createRequire22(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -59910,7 +60212,12 @@ var PICTURE_INPUTS = {
     "ltx-2.5-22b-distilled": { start: "first_frame", slots: 5 },
     "minimax-h3": { start: "first_frame", end: "last_frame", slots: 0 }
   },
+  fasth3_img2video: { "*": { start: "first_frame", end: "last_frame", slots: 0 } },
   fasth3_omni_reference: { "*": guided(9) },
+  fasth3_extend: {
+    "*": { start: "none", end: "last_frame", slots: 0 },
+    ...Object.fromEntries(LOCAL_H3_MODELS.map((model3) => [model3, { start: "none", slots: 9 }]))
+  },
   minimax_reference: { "*": guided(9) },
   heygen_reference: { "*": guided(9) },
   veo_reference: { "*": { start: "none", slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model3, spec]) => [model3, { start: "none", slots: spec.maxAssetImages }])) },
@@ -59936,6 +60243,30 @@ var PICTURE_INPUTS = {
     }))
   }
 };
+var LOCAL_H3_CLIP_FRAMES = {
+  min: FASTH3_FRAME_LIMITS.min,
+  max: FASTH3_FRAME_LIMITS.max,
+  step: FASTH3_FRAME_LIMITS.step,
+  offset: FASTH3_FRAME_LIMITS.frameOffset,
+  fps: FASTH3_FRAME_LIMITS.frameRate
+};
+var LOCAL_H3_EXTEND_CLIP_FRAMES = {
+  min: FASTH3_FRAME_LIMITS.min - FASTH3_EXTEND_OVERLAP_FRAMES,
+  max: FASTH3_FRAME_LIMITS.max - FASTH3_EXTEND_OVERLAP_FRAMES,
+  step: FASTH3_FRAME_LIMITS.step,
+  offset: FASTH3_FRAME_LIMITS.frameOffset - FASTH3_EXTEND_OVERLAP_FRAMES,
+  fps: FASTH3_FRAME_LIMITS.frameRate
+};
+var CLIP_FRAMES = {
+  astra_genai_scene: { "minimax-h3": H3_FRAMES },
+  astra_genai_text2video: { "minimax-h3": H3_FRAMES },
+  astra_genai_img2video: { "minimax-h3": H3_FRAMES },
+  astra_genai_reference: { "minimax-h3": H3_FRAMES },
+  fasth3_text2video: Object.fromEntries(LOCAL_H3_FL2VA_MODELS.map((m2) => [m2, LOCAL_H3_CLIP_FRAMES])),
+  fasth3_img2video: Object.fromEntries(LOCAL_H3_FL2VA_MODELS.map((m2) => [m2, LOCAL_H3_CLIP_FRAMES])),
+  fasth3_omni_reference: Object.fromEntries(LOCAL_H3_MODELS.map((m2) => [m2, LOCAL_H3_CLIP_FRAMES])),
+  fasth3_extend: Object.fromEntries(LOCAL_H3_ALL_MODELS.map((m2) => [m2, LOCAL_H3_EXTEND_CLIP_FRAMES]))
+};
 var entry = (engine, deployment, operation, schema, facts = {}) => ({ engine, deployment, operation, schema, voice: operation === "audio" ? "supplied" : "none", ...facts });
 var reference2 = (engine, deployment, schema, facts = {}) => ({ ...entry(engine, deployment, "reference", schema, facts), voice: "reference" });
 var SEEDANCE = { modelConstraints: SEEDANCE_MODEL_SPECS };
@@ -59945,9 +60276,22 @@ var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "
 var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
 var LOCAL_NOTES = {
   ltx_video_generate: "LTX 8k+1 frames; MLX-Serve backend.",
-  fasth3_omni_reference: "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16\u201350 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+  fasth3_text2video: "Local MiniMax H3 FL2VA text-to-video on MLX-Serve. 124\u2013362 frames (17k+5 at 24 fps), 32px grid in 256..1536, 256 MiB RGB cap, native 32 kHz stereo audio (muted locally when generateAudio:false). Base packs take 16\u201350 steps (default 30) or 4\u20138 with turbo:true; HyperFlow Flash takes 4\u201316 (default 8).",
+  fasth3_img2video: "Local MiniMax H3 FL2VA image-to-video on MLX-Serve. First frame, last frame, or both (PNG/JPEG, 1:4..4:1 aspect ratio). 124\u2013362 frames (17k+5 at 24 fps), 32px grid in 256..1536, 256 MiB RGB cap, native 32 kHz stereo audio (muted locally when generateAudio:false).",
+  fasth3_omni_reference: "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16\u201350 steps (default 30, or 4\u20138 with turbo:true). HyperFlow Flash REF2VA uses 4\u201316 steps (default 8). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.",
+  fasth3_extend: "Local MiniMax H3 clip continuation on MLX-Serve. Extracts the anchor tail frame of sourceVideoPath as first_frame_image and trims the 1-frame leading seam overlap on delivery. Runs on FL2VA packs (optional lastFrameImagePath, non-speaking) or REF2VA packs (up to 9 images, 3 videos, 3 voice samples, 12 total)."
 };
-var local2 = (tool) => ({ modelConstraints: { ...tool === "fasth3_omni_reference" ? { models: LOCAL_H3_MODELS } : {}, frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
+var localModelsFor = (tool) => tool === "fasth3_omni_reference" ? LOCAL_H3_MODELS : tool === "fasth3_text2video" || tool === "fasth3_img2video" ? LOCAL_H3_FL2VA_MODELS : tool === "fasth3_extend" ? LOCAL_H3_ALL_MODELS : void 0;
+var local2 = (tool) => {
+  const models = localModelsFor(tool);
+  return {
+    modelConstraints: {
+      ...models ? { models, packProfiles: Object.fromEntries(models.map((id5) => [id5, LOCAL_H3_PACKS[id5]])) } : {},
+      frames: LOCAL_VIDEO_MODELS[tool].frames,
+      note: LOCAL_NOTES[tool]
+    }
+  };
+};
 var VIDEO_ADAPTERS = Object.freeze({
   seedance_text2video: entry("seedance", "byteplus", "text", seedanceText2VideoSchema, SEEDANCE),
   seedance_img2video: entry("seedance", "byteplus", "image", seedanceImg2VideoSchema, SEEDANCE),
@@ -60029,7 +60373,8 @@ var VIDEO_ADAPTERS = Object.freeze({
   astra_video_retake: entry("astra", "self-hosted-ltx", "retake", astraVideoRetakeSchema),
   ...Object.fromEntries(Object.keys(LOCAL_VIDEO_MODELS).map((tool) => {
     const model3 = LOCAL_VIDEO_MODELS[tool];
-    return [tool, model3.operation === "reference" ? reference2("mlx", "local-mlx", model3.schema, local2(tool)) : entry("mlx", "local-mlx", model3.operation, model3.schema, local2(tool))];
+    const facts = tool === "fasth3_extend" ? { ...local2(tool), voiceOnSubjects: true, pinnedVoices: Object.fromEntries(LOCAL_H3_ALL_MODELS.map((id5) => [id5, isLocalH3Model(id5) ? 3 : 0])) } : local2(tool);
+    return [tool, model3.operation === "reference" || tool === "fasth3_extend" ? { ...entry("mlx", "local-mlx", model3.operation, model3.schema, facts), voice: "reference" } : entry("mlx", "local-mlx", model3.operation, model3.schema, facts)];
   })),
   mlx_video_generate: entry("mlx", "local-mlx", "text", mlxVideoGenerateSchema, { ...local2("ltx_video_generate"), replacement: "ltx_video_generate" }),
   // Hosted vendors through the common layer (vendor-video.ts). Image lanes render silent cuts;
@@ -60061,6 +60406,7 @@ var FRAME_FIELDS = {
   astra_genai_audio2video: ["imagePath", "lastFramePath"],
   mlx_video_generate: ["firstFrameImagePath", "lastFrameImagePath"],
   ltx_video_generate: ["firstFrameImagePath", "lastFrameImagePath"],
+  fasth3_img2video: ["firstFrameImagePath", "lastFrameImagePath"],
   ...Object.fromEntries(Object.entries(HOSTED_VIDEO_ROUTES).flatMap(([tool, route]) => route.frames ? [[tool, route.frames]] : [])),
   minimax_img2video: ["sourceImagePath", "lastImagePath"],
   heygen_img2video: ["sourceImagePath", "lastImagePath"]
@@ -60212,8 +60558,19 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
     nativeSpeech: true,
     evidence: "The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment."
   };
-  const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
-  if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
+  const localReference = provider === "mlx" && isLocalH3Model(model3);
+  if ((operation === "reference" || operation === "extend") && localReference) {
+    return {
+      provider,
+      model: model3,
+      audioConditioning: false,
+      lipSync: false,
+      postLipSync: false,
+      nativeSpeech: true,
+      evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio"
+    };
+  }
+  if (operation === "reference" && ["minimax", "heygen", "higgsfield"].includes(provider)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
   if (provider === "astra-genai" && operation === "reference" && model3 === "minimax-h3")
     return {
       provider,
@@ -60237,35 +60594,35 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire22 } from "node:module";
+import { createRequire as createRequire23 } from "node:module";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var load15 = createRequire22(import.meta.url);
-var imageRouting = () => load15(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+var load16 = createRequire23(import.meta.url);
+var imageRouting = () => load16(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot2) {
   return imageRouting().imageReferences(shot2).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire23 } from "node:module";
+import { createRequire as createRequire24 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load16 = createRequire23(import.meta.url);
+var load17 = createRequire24(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
-  return load16("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
+  return load17("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load17 = createRequire24(import.meta.url);
-
-// src/h3-scene.ts
 var load18 = createRequire25(import.meta.url);
 
+// src/h3-scene.ts
+var load19 = createRequire26(import.meta.url);
+
 // src/video-routing.ts
-import { createRequire as createRequire33 } from "node:module";
+import { createRequire as createRequire34 } from "node:module";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 
 // src/video-pricing.ts
@@ -60558,15 +60915,15 @@ var PRICE_FILE = fileURLToPath4(new URL("../../skills/autoproduce/references/pri
 
 // src/video-preview.ts
 import path13 from "node:path";
-import { createRequire as createRequire26 } from "node:module";
+import { createRequire as createRequire27 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
-var require2 = createRequire26(import.meta.url);
+var require2 = createRequire27(import.meta.url);
 var sharedPath = (rel) => fileURLToPath5(new URL(rel, import.meta.url));
-var load19 = (rel) => require2(sharedPath(rel));
+var load20 = (rel) => require2(sharedPath(rel));
 var STALE_RENDER_MS = 10 * 6e4;
 var SHA256_RE2 = /^[a-f0-9]{64}$/;
 var UUID_OR_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,79}$/;
-var localizationModule = () => load19("../../skills/storyboard/references/review-localization.js");
+var localizationModule = () => load20("../../skills/storyboard/references/review-localization.js");
 var canonicalSubtitleLanguage = (raw) => localizationModule().canonicalLanguageTag(raw);
 var videoPreviewSchema = external_exports.object({
   episode: external_exports.string().min(1).refine((p) => path13.isAbsolute(p), "episode must be an absolute directory path.").describe("Absolute episode directory containing storyboard/scenes.js."),
@@ -60583,12 +60940,12 @@ var videoPreviewSchema = external_exports.object({
 }).strict().refine((input) => !(input.sceneNo !== void 0 && input.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input) => !input.shotIds || new Set(input.shotIds).size === input.shotIds.length, "shotIds must not contain duplicates.").refine((input) => input.action !== "render" || Boolean(input.subtitleLanguage), "render requires subtitleLanguage (BCP-47 tag of the language the user is writing in, e.g. ko, en, vi, ja, zh-Hans).").refine((input) => input.action !== "approve" || Boolean(input.request), "approve requires request with the user\u2019s approval wording.").refine((input) => input.action !== "approve" || Boolean(input.reviewId || input.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input) => input.action !== "skip" || Boolean(input.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input) => input.unattended === void 0 || input.action === "skip", 'unattended is only valid with action:"skip".').refine((input) => input.reviewId === void 0 && input.previewSha256 === void 0 || input.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input) => input.fps === void 0 || input.action === "render", 'fps is only valid with action:"render".').refine((input) => input.subtitleLanguage === void 0 || input.action === "render" || input.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input) => input.includeGuideFrames === void 0 || input.action === "render" || input.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input) => input.request === void 0 || input.action === "approve" || input.action === "skip", 'request is only valid with action:"approve" or "skip".');
 
 // src/camera-guide.ts
-import { createRequire as createRequire27 } from "node:module";
-var load20 = createRequire27(import.meta.url);
+import { createRequire as createRequire28 } from "node:module";
+var load21 = createRequire28(import.meta.url);
 
 // src/transition-review.ts
 import * as nodeModule5 from "node:module";
-var load21 = nodeModule5.createRequire(import.meta.url);
+var load22 = nodeModule5.createRequire(import.meta.url);
 var text3 = external_exports.string().trim().min(1);
 var unitId = external_exports.string().regex(/\S/);
 var finding = external_exports.object({
@@ -60849,8 +61206,8 @@ function readState(episode) {
     hash: source2 === null ? null : createHash10("sha256").update(source2).digest("hex")
   };
 }
-var load22 = nodeModule6.createRequire(import.meta.url);
-var shared = (relative3) => load22(fileURLToPath6(new URL(relative3, import.meta.url)));
+var load23 = nodeModule6.createRequire(import.meta.url);
+var shared = (relative3) => load23(fileURLToPath6(new URL(relative3, import.meta.url)));
 function authoringStatus(episode, state2, board) {
   const { tab, stage: stage2, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared("../../skills/_shared/episode-authoring/index.js").episodeAuthoring(path14.join(episode, "storyboard"), board, state2.authoring);
   const cutRead = state2.authoring ? state2.authoring.storyboardRead : state2.legacyCutRead;
@@ -60882,17 +61239,17 @@ function authoringGuard(episode, board) {
 }
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire30 } from "node:module";
-var load23 = createRequire30(import.meta.url);
-
-// src/flow-inputs.ts
 import { createRequire as createRequire31 } from "node:module";
 var load24 = createRequire31(import.meta.url);
+
+// src/flow-inputs.ts
+import { createRequire as createRequire32 } from "node:module";
+var load25 = createRequire32(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/action-rehearsal.ts
-import { createRequire as createRequire32 } from "node:module";
-var load25 = createRequire32(import.meta.url);
+import { createRequire as createRequire33 } from "node:module";
+var load26 = createRequire33(import.meta.url);
 var word = external_exports.string().trim().min(1).max(100);
 var prose = external_exports.string().trim().min(1).max(480);
 var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -60937,7 +61294,7 @@ var rehearsalSchema = external_exports.object({
 }).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
 
 // src/video-routing.ts
-var load26 = createRequire33(import.meta.url);
+var load27 = createRequire34(import.meta.url);
 var shared2 = fileURLToPath7(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath7(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath7(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -60963,7 +61320,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load26("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load27("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -61323,9 +61680,9 @@ var policySchema2 = external_exports.object({
 }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire34 } from "node:module";
+import { createRequire as createRequire35 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
-var load27 = createRequire34(import.meta.url);
+var load28 = createRequire35(import.meta.url);
 var selectionHelper = fileURLToPath8(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -61370,7 +61727,7 @@ function fieldIssue(field) {
 }
 
 // src/storyboard.ts
-import { closeSync as closeSync4, constants as constants2, existsSync as existsSync8, fstatSync, lstatSync as lstatSync2, mkdirSync as mkdirSync4, openSync as openSync4, readFileSync as readFileSync16, readSync as readSync2, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync3, writeFileSync as writeFileSync7 } from "node:fs";
+import { closeSync as closeSync4, constants as constants2, existsSync as existsSync9, fstatSync, lstatSync as lstatSync2, mkdirSync as mkdirSync4, openSync as openSync4, readFileSync as readFileSync16, readSync as readSync2, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync3, writeFileSync as writeFileSync7 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
@@ -62193,7 +62550,7 @@ function scenesPath(target) {
 }
 function readBoard(target, source2) {
   const file2 = scenesPath(target);
-  if (!existsSync8(file2)) throw new Error(`no scenes.js at ${file2}`);
+  if (!existsSync9(file2)) throw new Error(`no scenes.js at ${file2}`);
   if (!statSync11(file2).isFile()) throw new Error(`${file2} is not a file`);
   const src = source2 ?? readFileSync16(file2, "utf8");
   const header = [];
@@ -62622,14 +62979,14 @@ var scenarioCheckResultSchema = external_exports.object({
 
 // src/speech.ts
 import { createHash as createHash12, randomUUID as randomUUID8 } from "node:crypto";
-import { readFileSync as readFileSync17, writeFileSync as writeFileSync8, rmSync as rmSync8, mkdirSync as mkdirSync5, existsSync as existsSync9 } from "node:fs";
+import { readFileSync as readFileSync17, writeFileSync as writeFileSync8, rmSync as rmSync8, mkdirSync as mkdirSync5, existsSync as existsSync10 } from "node:fs";
 import { basename as basename12, dirname as dirname6, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
 import * as nodeModule8 from "node:module";
 import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/tts-models.ts
-import { createRequire as createRequire36 } from "node:module";
-var shared3 = () => createRequire36(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire37 } from "node:module";
+var shared3 = () => createRequire37(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared3().resolveTtsModel(provider, model3);
 }
@@ -62689,7 +63046,7 @@ var speechManageSchema = external_exports.object({
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
 var hash2 = (s2) => createHash12("sha256").update(s2).digest("hex");
-var nativeAllBinding = (binding) => ["gemini-omni", "muse", "wan", "kling"].includes(String(binding.provider)) || binding.provider === "higgsfield" && binding.model === HIGGSFIELD_MUSE;
+var nativeAllBinding = (binding) => ["gemini-omni", "muse", "wan", "kling"].includes(String(binding.provider)) || binding.provider === "higgsfield" && binding.model === HIGGSFIELD_MUSE || binding.provider === "mlx" && Boolean(object3(binding.capabilities).nativeVoiceover);
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
 var videoSeconds = (file2) => Number(execFileSync12(
@@ -62758,7 +63115,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync9(line.audio.path) && hash2(readFileSync17(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync10(line.audio.path) && hash2(readFileSync17(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -62799,7 +63156,7 @@ function audioProvenanceStatus(line, character) {
   return "stale_or_missing";
 }
 function measuredDuration(line) {
-  if (!line.audio || !existsSync9(line.audio.path)) return null;
+  if (!line.audio || !existsSync10(line.audio.path)) return null;
   try {
     const value = Number(execFileSync12("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value) && value > 0 ? value : null;
@@ -63050,11 +63407,12 @@ function manageSpeech(args, options = {}) {
     let verified;
     const physical = selected.some(({ line }) => line.tts?.trim() && line.delivery !== "voiceover");
     if (context && (context.selection.operation || context.route || physical || !args.capabilities || args.action === "attach_video")) {
-      const { selection, route } = context;
+      const { selection: rawSelection, route } = context;
+      const selection = rawSelection.engine === "mlx" ? resolveLocalH3RenderSelection(rawSelection, route) : rawSelection;
       if (args.tool && adapter?.engine !== selection.engine) throw new Error("model_selection_mismatch: tool does not match selected engine");
       const genaiModelEligible = (name2, model3) => name2 === "astra_genai_reference" ? model3 === "minimax-h3" : name2 === "astra_genai_msr" ? model3 !== "minimax-h3" : name2 === "astra_genai_scene" ? !model3 || ["ltx-2.5-22b-distilled", "minimax-h3"].includes(model3) : true;
-      const sameRender = adapter && adapter.engine === selection.engine && adapter.operation === selection.operation && (selection.engine !== "astra-genai" || genaiModelEligible(args.tool, selection.model));
-      const tool = sameRender ? args.tool : selection.engine === "astra-genai" && selection.model === "minimax-h3" && selection.operation === "reference" ? "astra_genai_scene" : selectedVideoTool(selection);
+      const sameRender = adapter && adapter.engine === selection.engine && adapter.operation === selection.operation && (selection.engine !== "astra-genai" || genaiModelEligible(args.tool, selection.model)) && (selection.engine !== "mlx" || !selection.model || acceptsLocalH3Model(args.tool, selection.model));
+      const tool = sameRender ? args.tool : selection.engine === "astra-genai" && selection.model === "minimax-h3" && selection.operation === "reference" ? "astra_genai_scene" : selectedVideoTool(selection, selection.operation, route);
       if ((route || args.tool) && (!tool || args.tool && args.tool !== tool))
         throw new Error("scene_speech_route: the complete scene requires " + selection.operation);
       const generatedVoice = usesGeneratedVoice(tool, owner?.videoDirection?.dialogueVoice);
@@ -63065,6 +63423,9 @@ function manageSpeech(args, options = {}) {
         route ? route.mode === "reference" : hasVideoSubjectReferences(scene),
         generatedVoice
       );
+      if (verified.nativeSpeech && selection.engine === "mlx" && context.nativeEpisodeSpeech) {
+        verified = { ...verified, nativeVoiceover: true };
+      }
       if (tool && (route || verified.nativeSpeech && !generatedVoice)) {
         assertSpeechRenderCapacity(tool, selection.model, owner, context.cards, route ?? { mode: "reference" });
       }
@@ -63094,7 +63455,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source2 = binding.videoPath ?? video2.clip ?? video2.src;
         const original = typeof source2 === "string" ? resolve6(dirname6(file2), source2) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync9(original) && hash2(readFileSync17(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync10(original) && hash2(readFileSync17(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot2) => shot2.shot_id === card.id);
@@ -63137,7 +63498,7 @@ function manageSpeech(args, options = {}) {
       });
       const visual = object3(scene.visual);
       const video = object3(visual.video);
-      if (video.engine && video.engine !== plan.provider || video.model && video.model !== plan.model) throw new Error("Adapter does not match the selected shot model");
+      if (video.engine && video.engine !== plan.provider || video.model && video.model !== plan.model && video.frameModel !== plan.model) throw new Error("Adapter does not match the selected shot model");
       const priorBinding = object3(video.speechBinding);
       const replacement = Boolean(priorBinding.videoSha256 && priorBinding.videoSha256 !== videoSha256);
       const trim = object3(scene.edit);
@@ -63282,7 +63643,7 @@ function manageSpeech(args, options = {}) {
     const work = resolve6(dirname6(file2), "../.work/speech-history");
     mkdirSync5(work, { recursive: true });
     const backup = join8(work, revision2 + ".js");
-    if (!existsSync9(backup)) writeFileSync8(backup, before);
+    if (!existsSync10(backup)) writeFileSync8(backup, before);
     const nextSource = serializeBoard(win, header);
     const tmp = file2 + "." + randomUUID8() + ".tmp";
     try {
@@ -63334,7 +63695,10 @@ var effectSchema = external_exports.object({
   intensity: external_exports.enum(["subtle", "normal", "strong"]).optional()
 }).strict();
 var schemas = {
+  fasth3_text2video: fasth3Text2VideoSchema,
+  fasth3_img2video: fasth3Img2VideoSchema,
   fasth3_omni_reference: fasth3OmniSchema,
+  fasth3_extend: fasth3ExtendSchema,
   ...Object.fromEntries(Object.entries(DESKTOP_SCHEMAS).map(([feature, schema]) => ["astra_genai_desktop_" + ({ "text-to-video": "text2video", "image-to-video": "img2video", "audio-to-video": "audio2video" }[feature] || feature), schema])),
   seedance_text2video: seedanceText2VideoSchema,
   seedance_img2video: seedanceImg2VideoSchema,
@@ -63370,7 +63734,7 @@ function prepareVideoSound(tool, input, sound = {}) {
   if (sound.audioSource !== void 0 && !["video", "speech"].includes(String(sound.audioSource)))
     throw new Error("sound.audioSource must be video or speech");
   const fixedInput = ["astra_audio2video", "astra_genai_audio2video", "astra_genai_desktop_audio2video", "ltx_api_audio2video", "ltx_desktop_audio2video", "muse_audio2video"].includes(tool);
-  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === "gemini-omni" || ["astra_genai_msr", "astra_genai_reference", "minimax_reference", "heygen_reference", "muse_reference", "muse_extend", "wan_reference", "kling_reference"].includes(tool)) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
+  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === "gemini-omni" || ["astra_genai_msr", "astra_genai_reference", "minimax_reference", "heygen_reference", "muse_reference", "muse_extend", "wan_reference", "kling_reference"].includes(tool) || localH3Speaks(tool, input.model)) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== "astra_genai_desktop_keyframes" || input.audio === true);
   if (tool.startsWith("seedance_")) {
     const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;
@@ -63405,7 +63769,7 @@ function prepareVideoSound(tool, input, sound = {}) {
   if (native.length && /Audio:\s*silent\b/i.test(promptCorpus))
     throw new Error("Native SFX conflict with Audio: silent in the prompt; revise the authored sound direction");
   const args = { ...input };
-  if ((native.length || conditioned.length || sound.audioSource === "video") && (tool.startsWith("seedance_") || tool.startsWith("astra_") || tool.startsWith("minimax_") || HOSTED_VIDEO_ROUTES[tool]?.soundtrack) && !["astra_genai_audio2video", "astra_genai_msr"].includes(tool)) {
+  if ((native.length || conditioned.length || sound.audioSource === "video") && (tool.startsWith("seedance_") || tool.startsWith("astra_") || tool.startsWith("minimax_") || ["fasth3_text2video", "fasth3_img2video", "fasth3_extend"].includes(tool) || HOSTED_VIDEO_ROUTES[tool]?.soundtrack) && !["astra_genai_audio2video", "astra_genai_msr"].includes(tool)) {
     if (input.generateAudio === false) throw new Error("Cannot discard the requested input soundtrack");
     if (!tool.startsWith("astra_genai_desktop_")) args.generateAudio = true;
   }
@@ -63439,7 +63803,7 @@ ${clause}` : clause;
     tool,
     arguments: parsed,
     sound: { ...sound, ...audioSource ? { audioSource } : {}, effects: resolved },
-    capabilities: { nativeAudio, inputAudio: fixedInput ? "conditioned_reencoded" : ["seedance_reference", "fasth3_omni_reference", "astra_genai_msr", "astra_genai_reference", "minimax_reference", "heygen_reference", "muse_reference", "muse_extend", "wan_reference", "kling_reference"].includes(tool) ? "reference" : "none" },
+    capabilities: { nativeAudio, inputAudio: fixedInput ? "conditioned_reencoded" : ["seedance_reference", "astra_genai_msr", "astra_genai_reference", "minimax_reference", "heygen_reference", "muse_reference", "muse_extend", "wan_reference", "kling_reference"].includes(tool) || localH3Speaks(tool, parsed.model) ? "reference" : "none" },
     warnings,
     review: "not_reviewed",
     generated: false

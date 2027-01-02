@@ -46,7 +46,7 @@ describe('installed bundle subprocess profile verification', () => {
 
     const { tools } = await client.listTools();
     const zeroCredFullCount = TOOLS.length - Object.keys(SNS_PLATFORM_BY_TOOL).length;
-    assert.equal(zeroCredFullCount, 222);
+    assert.equal(zeroCredFullCount, 225);
     assert.equal(tools.length, 130);
     for (const name of ['action_resolve','action_rehearse','story_return_review','episode_packaging','commerce_parity','video_preview'])
       assert.ok(tools.some(tool => tool.name === name), name);

@@ -159,11 +159,51 @@
       "voices": 0,
       "all": false
     },
+    "fasth3_text2video": {
+      "engine": "mlx",
+      "operation": "text",
+      "voices": 0,
+      "all": false
+    },
+    "fasth3_img2video": {
+      "engine": "mlx",
+      "operation": "image",
+      "voices": 0,
+      "all": false
+    },
     "fasth3_omni_reference": {
       "engine": "mlx",
       "operation": "reference",
       "voices": 3,
       "all": false
+    },
+    "fasth3_extend": {
+      "engine": "mlx",
+      "operation": "extend",
+      "voices": 0,
+      "all": false,
+      "models": {
+        "ddalcu/FastH3-Omni-MLX-Serve-8bit": {
+          "voices": 3,
+          "all": false
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit": {
+          "voices": 3,
+          "all": false
+        },
+        "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit": {
+          "voices": 3,
+          "all": false
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit": {
+          "voices": 3,
+          "all": false
+        },
+        "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit": {
+          "voices": 3,
+          "all": false
+        }
+      }
     },
     "mlx_video_generate": {
       "engine": "mlx",
@@ -1532,8 +1572,31 @@
   },
   "LOCAL_H3_MODELS": [
     "ddalcu/FastH3-Omni-MLX-Serve-8bit",
-    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit"
+    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit",
+    "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit",
+    "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit"
   ],
+  "LOCAL_H3_FL2VA_MODELS": [
+    "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+    "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit",
+    "ddalcu/MiniMax-H3-MLX-Serve-4bit",
+    "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit",
+    "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit"
+  ],
+  "LOCAL_H3_ALL_MODELS": [
+    "ddalcu/FastH3-Omni-MLX-Serve-8bit",
+    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+    "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-4bit",
+    "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-8bit",
+    "hancheng-ai/HyperFlow-H3-Flash-REF2VA-MLX-Serve-4bit",
+    "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+    "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-4bit",
+    "ddalcu/MiniMax-H3-MLX-Serve-4bit",
+    "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit",
+    "hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-4bit"
+  ],
+  "FASTH3_EXTEND_OVERLAP_FRAMES": 1,
   "FASTH3_MAX_RGB_BYTES": 268435456,
   "DESKTOP_SECONDS": [
     2,
@@ -1557,7 +1620,28 @@
       "step": 8,
       "frameRate": 24
     },
+    "fasth3_text2video": {
+      "min": 124,
+      "max": 362,
+      "step": 17,
+      "frameRate": 24,
+      "frameOffset": 5
+    },
+    "fasth3_img2video": {
+      "min": 124,
+      "max": 362,
+      "step": 17,
+      "frameRate": 24,
+      "frameOffset": 5
+    },
     "fasth3_omni_reference": {
+      "min": 124,
+      "max": 362,
+      "step": 17,
+      "frameRate": 24,
+      "frameOffset": 5
+    },
+    "fasth3_extend": {
       "min": 124,
       "max": 362,
       "step": 17,

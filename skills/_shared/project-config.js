@@ -3,6 +3,7 @@
 const { STYLES, CHOICES, MODES, BANDS, PREVIZ_RENDERERS } = require('../storyboard/references/production-mode.js');
 const { FORMATS } = require('../platform-guide/references/formats.js');
 const hookFactors = require('../storyboard/references/hook-factors.js');
+const localH3 = require('./local-h3.js');
 const PLATFORMS = ['threads', 'instagram', 'facebook', 'youtube', 'tiktok'];
 const TOKEN_FILES = { threads: 'threads_token', instagram: 'instagram_token', facebook: 'facebook_page_token', youtube: 'youtube-oauth-client.json', tiktok: 'tiktok-oauth.json' };
 const PROJECT_FIELDS = ['project', 'style', 'production', 'sns', 'languages'];
@@ -74,10 +75,13 @@ function validateProjectFields(config) {
   return config;
 }
 
-function missingProjectFields(config) {
+function missingProjectFields(config, { forNewVideo = false } = {}) {
   const missing = ['videoType', ...PROJECT_FIELDS.filter(key => key !== 'languages')].filter(key => config?.[key] === undefined);
   for (const kind of ['video', 'music', 'image', 'speech']) {
     if (config?.models?.[kind] === undefined) missing.push('models.' + kind);
+  }
+  if (forNewVideo && config?.models?.video) {
+    missing.push(...localH3.missingLocalH3SetupFields(config.models.video));
   }
   return missing;
 }
@@ -88,6 +92,7 @@ function options() {
     productionModes: CHOICES.map(id => ({ id, label: MODES[id], percentBand: BANDS[id], upperExclusive: !['full_video', 'no_video'].includes(id) })),
     formats: Object.keys(FORMATS), previzRenderers: PREVIZ_RENDERERS, platforms: PLATFORMS,
     hookFactors: hookFactors.catalog,
+    localH3: localH3.localH3Options(),
   };
 }
 
