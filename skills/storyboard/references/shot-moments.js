@@ -398,8 +398,9 @@ const hasVisualCutConstraint = words => text(words) && VISUAL_CUT_CONSTRAINT.tes
 
 // Deletion review uses the older, broader predicate above. A join needs an
 // affirmative loss. A staging instruction alone cannot establish that loss.
-function joinLoss(words) {
+function joinLoss(words, subject) {
   return text(words) && words.split(/[.!?;\n]|\bbut\b/i).some(clause => {
+    if (subject && !subject.test(clause)) return false;
     if (/\b(?:nothing|neither|never|no|not)\b|(?<!ca)n['’]t\b|(?:가리|가려지|묻히|밀리)지\s*않/iu.test(clause)) return false;
     return hasVisualCutConstraint(clause.replace(/\b(?:blocking|behind the)\b/gi,' ')) ||
       /(?:눈빛|시선|미소|표정|얼굴|변화).{0,80}(?:묻히|묻힌|묻혀|놓친|놓치)/u.test(clause);
@@ -414,10 +415,11 @@ function visualBoundary(card) {
   const loss = joinLoss(card?.boundaryBefore?.keepCutReason ?? card?.keepCutReason);
   const first = card?.moments?.[0];
   const listener = (first ? requiredView(first) && facialRead.test([first.visible,first.actionCue?.response].join(' '))
-    : requiredView(card) && role === 'reaction') && facialRead.test(reason) && joinLoss(reason);
+    : requiredView(card) && (role === 'reaction' || facialRead.test([card.visible,card.summary,card.actionCue?.response].join(' ')))) &&
+    joinLoss(reason, facialRead);
   const isolated = (role === 'insert' || role === 'detail') &&
     (loss || requiredView(card) || !!card.moments?.some(requiredView) ||
-      [reason,card.shot?.why,card.shot?.info].some(joinLoss));
+      [reason,card.shot?.why,card.shot?.info].some(words=>joinLoss(words)));
   return {entrance:loss || listener || isolated, isolated};
 }
 

@@ -147,7 +147,9 @@ function expandShot(shot,report) {
     ...line, id:line.id || `${shot.id}-l${i+1}`, kind:'dialogue', speaker:line.speaker ?? shot.speaker,
   }));
   for (const [i,act] of actions.entries()) {
-    const duringFirst = lines.length && act.concurrent !== false && act.durationSeconds == null && act.withGroup == null;
+    // Only the shorthand action list defaults to the first line. On a
+    // performance timeline an unbound action advances its own clock.
+    const duringFirst = shot.actions && lines.length && act.concurrent !== false && act.durationSeconds == null && act.withGroup == null;
     const member = Number.isInteger(act.withGroup) && act.withGroup > 0 && act.withGroup <= lines.length
       ? events[act.withGroup-1]?.id : undefined;
     if (act.withGroup != null && (!member || act.concurrentWith && member!==act.concurrentWith)) {
@@ -269,9 +271,9 @@ function viewOf(shot,members) {
   const role = shot.shot?.cutRole ?? shot.cutRole ?? shot.role ??
     (roles.includes('dialogue') ? 'dialogue' : roles[0] ?? inferBeatRole(shot));
   const required = shot.requiresRead || shot.moments?.some(m=>m.requiresRead) ||
-    (role==='reaction' ? first?.requiresRead : members.some(e=>e.requiresRead));
+    (['insert','detail'].includes(role) ? members.some(e=>e.requiresRead) : first?.requiresRead);
   return {...shot,role,requiresRead:!!required,place:shot.place ?? first?.place,time:shot.time ?? first?.time,
-    ...visualBoundary({...shot,role,requiresRead:!!required})};
+    ...visualBoundary({...shot,role,visible:shot.visible ?? first?.visible,requiresRead:!!required})};
 }
 
 // An attached action starts at speech onset. Its tail overlaps the spoken tail.

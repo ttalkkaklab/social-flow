@@ -5644,3 +5644,24 @@ test('joins use the approved group as a complete take and never count one of its
   assert.equal(ctx.resolveJoin([a,b,c]).status,'verified');
   assert.equal(moments.joinAssessment([a,b,c],ctx.rows,ctx).limit,0);
 });
+
+test('the H3 join leaves room for the outgoing handle before testing the 14 s board ceiling',()=>{
+  const moments=require('../../skills/storyboard/references/shot-moments.js');
+  for (const paths of [false,true]) {
+    const board=dialogueBoard([['A'],['B']],paths);
+    const scene=board.STRUCTURE.scenes[0], cards=board.SCENES;
+    for (const c of cards) c.duration=c.narration[0].spokenSeconds=7;
+    const review=()=>{
+      const ctx=sceneTimingContext(board,'.');
+      const merge=moments.sceneIssues(scene,cards,'en',false,ctx.rows,ctx).some(f=>f.code==='shot_merge_candidate');
+      return [ctx.resolveJoin(cards).maxSeconds,merge];
+    };
+    assert.deepEqual(review(),[345/24,true]);
+    scene.exitTransition={transition:'dissolve',transitionSeconds:0.5};
+    assert.deepEqual(review(),[333/24,false]);
+    cards[1].duration=cards[1].narration[0].spokenSeconds=333/24-7;
+    assert.deepEqual(review(),[333/24,true]);
+    scene.exitTransition.transitionSeconds=0.501;
+    assert.deepEqual(review(),[332/24,false]);
+  }
+});

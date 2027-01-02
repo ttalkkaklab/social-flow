@@ -186,3 +186,23 @@ test('two scenes may describe one event even when a detail or listener needs a s
   const rows=board.SCENES.map(s=>({sceneNo:s.scene,shotIds:[s.id],maxSeconds:5}));
   assert.deepEqual(structure.continuityReviews(board,undefined,undefined,{rows}),[]);
 });
+
+test('a scoped scene review honors earlier reservations across single-shot scenes',()=>{
+  const board=dialogueBoard([['A'],['B'],['C']]);
+  board.STORY.authoring='story-first';
+  const [base]=board.STRUCTURE.scenes;
+  board.STRUCTURE.scenes=board.SCENES.map((card,i)=>{
+    card.scene=i+1;
+    card.boundaryBefore.kind='scene_start';
+    return {...base,no:card.scene,pictureBeats:[base.pictureBeats[i]],speakers:card.visual.character};
+  });
+  board.STRUCTURE.sequences[0].scenes=[1,2,3];
+  const rows=board.SCENES.map(c=>({sceneNo:c.scene,shotIds:[c.id],maxSeconds:14,joinVoice:{mode:'physical',limit:2}}));
+  const scoped=no=>structure.continuityReviews(board,no,rows,{rows}).map(f=>f.where);
+  assert.deepEqual(scoped(2),['scene 2']);
+  assert.deepEqual(scoped(3),[]);
+  assert.deepEqual(structure.sceneBoundaryFindings(board,rows,{rows}).map(f=>[f.code,f.where]),
+    [['shot_merge_candidate','scene 2'],['scene_boundary_review','scene 3']]);
+  rows[0].maxSeconds=5;
+  assert.deepEqual(scoped(3),['scene 3']);
+});

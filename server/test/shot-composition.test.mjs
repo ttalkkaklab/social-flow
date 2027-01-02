@@ -767,7 +767,8 @@ test('one planned insert keeps both joins, while a required listener keeps only 
   assert.deepEqual(joins().map(f=>f.where),[end.id]);
   mid.moments.push({id:'ring',visible:'A ring on her thumb.',requiresRead:true});
   assert.deepEqual(joins().map(f=>f.where),[end.id]);
-  for (const reason of ['She waits behind the counter.','Keep the blocking simple.','Nothing is hidden.']) {
+  for (const reason of ['She waits behind the counter.','Keep the blocking simple.','Nothing is hidden.',
+    'Her face is fully visible. The sleeve hides a ring.']) {
     mid.boundaryBefore.reason=reason;
     assert.ok(joins().some(f=>f.where===mid.id),reason);
   }

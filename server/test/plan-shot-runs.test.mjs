@@ -106,6 +106,9 @@ test('duration and voice precedence never move an earned reverse or time cut int
   assert.deepEqual(shots,original);
   const face={...owner('b','c'),cutRole:'reaction',requiresRead:true,boundaryBefore:{kind:'setup_cut',reason:reverse.keepCutReason}};
   assert.deepEqual(ids(propose([a,b,c],[owner('a'),face])),[['a'],['b','c']]);
+  const listener={...owner('b'),summary:'The listener’s eyes widen.',requiresRead:true,boundaryBefore:face.boundaryBefore};
+  const speechOver=[speech('a','A',4),speech('b','B',3,'off_screen')];
+  assert.deepEqual(ids(propose(speechOver,[owner('a'),listener],8)),[['a'],['b']]);
   for (const reason of ['Keep the blocking simple.', 'She waits behind the counter.','Nothing is hidden.','The shoulder does not hide her face.']) {
     face.boundaryBefore.reason=reason;
     assert.deepEqual(ids(propose([a,b,c],[owner('a'),face])),[['a','b','c']],reason);
@@ -157,6 +160,23 @@ test('the board group clock binds late actions and reports a possible carry only
     assert.equal(p.status,'ready');
     assert.deepEqual(ids(p).flat(),turns.map(e=>e.id));
   }
+});
+
+test('an untimed performance action needs its own clock unless bound to a spoken group',()=>{
+  const action={id:'leave',kind:'action',text:'She walks away.'};
+  const narration=[speech('a','A',4)];
+  const card={id:'A',narration,performance:[{kind:'dialogue',character:'A',group:1},action]};
+  const plan=()=>propose(undefined,[card],8);
+  assert.deepEqual(issues(plan()),['action_timing_unresolved']);
+  assert.equal(plan().status,'review_cuts');
+  assert.equal(plan().totalPerformedSeconds,null);
+  action.durationSeconds=2;
+  assert.equal(plan().totalPerformedSeconds,6);
+  delete action.durationSeconds;
+  action.withGroup=1;
+  assert.equal(plan().totalPerformedSeconds,4);
+  delete action.withGroup;
+  assert.equal(propose(undefined,[{narration,actions:[action]}],8).totalPerformedSeconds,4);
 });
 
 test('bad partitions stop, uncertain ownership preserves the words and only a timed hold can be empty',()=>{

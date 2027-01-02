@@ -81,6 +81,11 @@ function effectiveScaleAtMoment(shot, m, idx, total) {
 const expressionChange = /\b(?:(?:lifts?|raises?) (?:her |his |their |the )?(?:eyes|gaze)|(?:eyes|gaze) (?:lift|rise|widen|squeeze shut|lifts|rises|widens|widening|lifting)|squeezes? (?:her |his |their )?eyes shut|loses? (?:her |his |their )?smile|(?:embarrassed|fading|emerging) smile|smile (?:emerges|appears|fades|falters|vanishes|drops|spreads|leaving|leaves|fading)|smiles|flinches|grimaces|(?:face|expression) falls|tears (?:well|fill|form|spill)|jaw clenches)\b/gi;
 // A simple named subject is evidence. A nearby name, speaker or camera target
 // cannot identify a pronoun, a second person's reaction or an ambiguous alias.
+function namedPrincipal(subject, cast, ctx) {
+    const key = subject.trim().toLowerCase();
+    const ids = cast.filter(id => [id, ...(ctx.castNames?.get(id) ?? [])].some(name => name.toLowerCase() === key));
+    return ids.length === 1 ? ids[0] : undefined;
+}
 function changingFaces(text, cast, ctx) {
     const subjects = [];
     for (const sentence of stripQuotes(text).split(/[.!?;\n,]|\b(?:but|then)\b/i)) {
@@ -88,14 +93,13 @@ function changingFaces(text, cast, ctx) {
         if (/\b(?:never|without|not|cannot)\b|n['’]t\b/i.test(cue))
             continue;
         for (const match of cue.matchAll(expressionChange)) {
-            const prefix = cue.slice(0, match.index).trim().replace(/['’]s$/i, '').toLowerCase();
-            const ids = cast.filter(id => [id, ...ctx.castNames?.get(id) ?? []].some(name => name.toLowerCase() === prefix));
-            subjects.push(ids.length === 1 ? ids[0] : undefined);
+            const prefix = cue.slice(0, match.index).trim().replace(/['’]s$/i, '');
+            subjects.push(namedPrincipal(prefix, cast, ctx));
         }
     }
     return subjects;
 }
-function faceInTime(shot, m, index, cast, person) {
+function faceInTime(ctx, shot, m, index, cast, person) {
     const size = effectiveScaleAtMoment(shot, m, index, shot.moments.length);
     if (!size || !FACIAL_READABLE_SCALES.has(size))
         return false;
@@ -106,7 +110,8 @@ function faceInTime(shot, m, index, cast, person) {
             return guide.subjectId === person;
         return cast.length === 1 && faceCue.test(guide.evidence ?? '');
     }
-    if (index && (!isStatic(shot.camera.cameraTechnique) || shot.closingSubject || size !== shot.openingSize))
+    if (index && (!isStatic(shot.camera.cameraTechnique) || size !== shot.openingSize ||
+        shot.closingSubject && namedPrincipal(shot.closingSubject, cast, ctx) !== person))
         return false;
     if (guide?.subjectId && guide.subjectId !== person)
         return false;
@@ -134,12 +139,17 @@ function dialogueFocus(ctx, shot) {
         if (!faces.length)
             return;
         const needs = classifyMomentNeeds(shot, m);
-        const detail = needs.includes('detail') || /\b(?:pendant|charm|cord|banner)\b/i.test(visibleNow(m.visible, true));
+        // Eyes and lips can carry the expression itself. They still count as
+        // detail for framing, but only a separate cue competes for attention.
+        const evidence = visibleNow(m.visible, true);
+        const detail = shot.cutRole === 'insert' || DETAIL_CUE_RE.test(evidence) || hasHand(evidence) ||
+            footCue.test(evidence) || /\b(?:charm|cord|banner)\b/i.test(evidence) ||
+            detailsIn(evidence).some(d => d.label !== 'lips' && d.label !== 'tears/eyes');
         const committed = response.length > 0 || shot.cutRole === 'reaction' || m.phase === 'reaction' ||
             (m.requiresRead && needs.includes('facial_response') && !detail);
         if (cast.length < 2 && !detail && !committed)
             return;
-        if (faces.every(person => person && faceInTime(shot, m, index, cast, person)))
+        if (faces.every(person => person && faceInTime(ctx, shot, m, index, cast, person)))
             return;
         ids.add(m.momentId);
         if (cast.length > 1)

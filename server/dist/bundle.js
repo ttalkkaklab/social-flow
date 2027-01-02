@@ -101642,20 +101642,24 @@ function effectiveScaleAtMoment(shot2, m2, idx, total) {
   if (isStatic(shot2.camera.cameraTechnique)) return shot2.openingSize;
   return void 0;
 }
+function namedPrincipal(subject2, cast, ctx) {
+  const key = subject2.trim().toLowerCase();
+  const ids2 = cast.filter((id8) => [id8, ...ctx.castNames?.get(id8) ?? []].some((name2) => name2.toLowerCase() === key));
+  return ids2.length === 1 ? ids2[0] : void 0;
+}
 function changingFaces(text8, cast, ctx) {
   const subjects = [];
   for (const sentence2 of stripQuotes(text8).split(/[.!?;\n,]|\b(?:but|then)\b/i)) {
     const cue = visibleNow(sentence2, true);
     if (/\b(?:never|without|not|cannot)\b|n['’]t\b/i.test(cue)) continue;
     for (const match2 of cue.matchAll(expressionChange)) {
-      const prefix = cue.slice(0, match2.index).trim().replace(/['’]s$/i, "").toLowerCase();
-      const ids2 = cast.filter((id8) => [id8, ...ctx.castNames?.get(id8) ?? []].some((name2) => name2.toLowerCase() === prefix));
-      subjects.push(ids2.length === 1 ? ids2[0] : void 0);
+      const prefix = cue.slice(0, match2.index).trim().replace(/['’]s$/i, "");
+      subjects.push(namedPrincipal(prefix, cast, ctx));
     }
   }
   return subjects;
 }
-function faceInTime(shot2, m2, index2, cast, person) {
+function faceInTime(ctx, shot2, m2, index2, cast, person) {
   const size2 = effectiveScaleAtMoment(shot2, m2, index2, shot2.moments.length);
   if (!size2 || !FACIAL_READABLE_SCALES.has(size2)) return false;
   const guide = m2.compositionFraming;
@@ -101664,7 +101668,7 @@ function faceInTime(shot2, m2, index2, cast, person) {
     if (guide.subjectId) return guide.subjectId === person;
     return cast.length === 1 && faceCue.test(guide.evidence ?? "");
   }
-  if (index2 && (!isStatic(shot2.camera.cameraTechnique) || shot2.closingSubject || size2 !== shot2.openingSize)) return false;
+  if (index2 && (!isStatic(shot2.camera.cameraTechnique) || size2 !== shot2.openingSize || shot2.closingSubject && namedPrincipal(shot2.closingSubject, cast, ctx) !== person)) return false;
   if (guide?.subjectId && guide.subjectId !== person) return false;
   if (!view || view.subjectType === "object" || view.subjectType === "detail") return false;
   if (view.subjectId) return view.subjectId === person;
@@ -101683,10 +101687,11 @@ function dialogueFocus(ctx, shot2) {
     const faces = [...visible2, ...response3];
     if (!faces.length) return;
     const needs = classifyMomentNeeds(shot2, m2);
-    const detail = needs.includes("detail") || /\b(?:pendant|charm|cord|banner)\b/i.test(visibleNow(m2.visible, true));
+    const evidence2 = visibleNow(m2.visible, true);
+    const detail = shot2.cutRole === "insert" || DETAIL_CUE_RE.test(evidence2) || hasHand(evidence2) || footCue.test(evidence2) || /\b(?:charm|cord|banner)\b/i.test(evidence2) || detailsIn(evidence2).some((d) => d.label !== "lips" && d.label !== "tears/eyes");
     const committed = response3.length > 0 || shot2.cutRole === "reaction" || m2.phase === "reaction" || m2.requiresRead && needs.includes("facial_response") && !detail;
     if (cast.length < 2 && !detail && !committed) return;
-    if (faces.every((person) => person && faceInTime(shot2, m2, index2, cast, person))) return;
+    if (faces.every((person) => person && faceInTime(ctx, shot2, m2, index2, cast, person))) return;
     ids2.add(m2.momentId);
     if (cast.length > 1) rivals.add("the other face");
     if (detail) rivals.add("hands or a moving detail");
@@ -102752,7 +102757,7 @@ function joinResolver(board, projected, snapshot2, nativeSpeech, selectionError)
       if (selections.some((other) => !sameSelection(selection2, other))) return conflict("Different model selections.");
       const slots = cards.map((c) => videoSlot(c) ?? {});
       const explicit = new Set(slots.map((v) => v.tool).filter(Boolean));
-      const rates = new Set(slots.flatMap((v) => [v.fps, v.frameRate, scene.videoDirection?.fps].filter((value2) => value2 != null)));
+      const rates = new Set(slots.flatMap((v) => [v.fps, v.frameRate, scene.videoDirection?.fps ?? v.fps ?? v.frameRate ?? 24].filter((value2) => value2 != null)));
       if (explicit.size > 1 || rates.size > 1) return conflict("Different tools or frame rates.");
       const takes = [...new Set(cards.map((c) => projected.get(c.id)))].filter((t2) => !!t2);
       const members = takes.flatMap((t2) => t2.cards);
@@ -102773,7 +102778,11 @@ function joinResolver(board, projected, snapshot2, nativeSpeech, selectionError)
       const fps2 = candidate2.owner.videoDirection?.fps ?? slots[0].fps ?? slots[0].frameRate ?? 24;
       const args = bindSelection(tool2, { fps: fps2, frameRate: fps2 }, selection2);
       const h3Extend = !!candidate2.owner.videoDirection?.continuation || slots.some((v) => v.continuation);
-      const { maxSeconds } = assessVideoDuration(tool2, { ...args, h3Extend });
+      let { maxSeconds } = assessVideoDuration(tool2, { ...args, h3Extend });
+      if (maxSeconds && tool2 === "astra_genai_scene" && selection2.model === "minimax-h3") {
+        maxSeconds -= Math.ceil(exitHandleSeconds(candidate2.owner) * fps2) / fps2;
+        if (maxSeconds <= 0) return conflict("The outgoing transition consumes the available frames.");
+      }
       const facts = { shotIds, tool: tool2, operation: route2.operation, fps: fps2, maxSeconds, joinVoice };
       if (!maxSeconds || takes.some((t2) => t2.owner.videoDirection?.continuation || t2.owner.videoDirection?.audio || t2.owner.videoDirection?.sourceVideoPath || t2.owner.videoDirection?.motionReferencePaths?.length) || slots.some((v) => v.continuation || v.sourceVideoPath || v.motionReferencePaths?.length))
         return { ...facts, status: "unknown", reason: "Confirm the combined operation and media inputs." };
@@ -102875,7 +102884,7 @@ function sceneTimingContext(board, episode, only) {
       const pacing = tool2 === "astra_genai_scene" && selection2.model === "minimax-h3" ? owner.videoDirection?.h3Pacing : void 0;
       const h3 = tool2 === "astra_genai_scene" && selection2.model === "minimax-h3";
       const h3Extend = h3 && Boolean(owner.videoDirection?.continuation || cards.some((card) => card.visual?.video?.continuation));
-      const handle = h3 ? load8("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition) : 0;
+      const handle = h3 ? exitHandleSeconds(owner) : 0;
       const body = Math.max(pacing?.seconds ?? owner.videoDirection?.durationSeconds ?? 0, sum);
       const requested = h3 && (pacing || handle) ? (h3Extend ? genaiExtendFrames(Math.ceil(body * fps2 - 1e-6) + Math.ceil(handle * fps2), true) : genaiSceneFrames(Math.ceil(body * fps2 - 1e-6) + Math.ceil(handle * fps2), selection2.model, true)) / fps2 : body;
       const exact = Math.round(requested * fps2) / fps2;
@@ -102959,7 +102968,7 @@ function joinReview(context3, rows2 = []) {
   }
   return { joinContext, notice };
 }
-var load8, shared2, structurePath, partsPath, shotVideo, actionExchanges, sceneRouteTool, sceneParts, takeKey, H3_DIRECT_OPERATIONS, H3_DIRECT_TOOLS;
+var load8, shared2, structurePath, partsPath, shotVideo, actionExchanges, exitHandleSeconds, sceneRouteTool, sceneParts, takeKey, H3_DIRECT_OPERATIONS, H3_DIRECT_TOOLS;
 var init_timing_check = __esm({
   "src/timing-check.ts"() {
     "use strict";
@@ -102974,6 +102983,7 @@ var init_timing_check = __esm({
     partsPath = "../../skills/storyboard/references/scene-parts.js";
     shotVideo = () => load8("../../skills/storyboard/references/shot-video.js");
     actionExchanges = () => load8("../../skills/storyboard/references/action-exchanges.js");
+    exitHandleSeconds = (owner) => load8("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition);
     sceneRouteTool = (engine2) => Object.entries(timingCatalog().adapters).find(([, a]) => a.engine === engine2 && a.sceneRoute)?.[0];
     sceneParts = () => load8(partsPath);
     takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
@@ -117964,8 +117974,8 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   if (timeline.frameCount > maxFrames)
     throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 ${extend2 ? "extend " : ""}renders at most ${Number((maxFrames / timeline.fps).toFixed(3))} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
   const actionShots = cards.map((card) => ({ id: String(card.id), ...actionPhase(card, owner) }));
-  const { exitHandleSeconds } = load19("../../skills/produce/references/edit-plan.js");
-  const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
+  const { exitHandleSeconds: exitHandleSeconds2 } = load19("../../skills/produce/references/edit-plan.js");
+  const handleFrames = Math.ceil(exitHandleSeconds2(owner?.exitTransition) * timeline.fps);
   const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
   const bodyFrames = handleFrames ? Math.max(timeline.frameCount, pacedFrames) : pacedFrames;
   const renderFrames = extend2 ? genaiExtendFrames(bodyFrames + handleFrames, true) : genaiSceneFrames(bodyFrames + handleFrames, "minimax-h3", true);

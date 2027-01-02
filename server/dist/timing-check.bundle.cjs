@@ -341,6 +341,7 @@ var structurePath = "../../skills/storyboard/references/structure-contract.js";
 var partsPath = "../../skills/storyboard/references/scene-parts.js";
 var shotVideo = () => load3("../../skills/storyboard/references/shot-video.js");
 var actionExchanges = () => load3("../../skills/storyboard/references/action-exchanges.js");
+var exitHandleSeconds = (owner) => load3("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition);
 var sceneRouteTool = (engine) => Object.entries(timingCatalog().adapters).find(([, a]) => a.engine === engine && a.sceneRoute)?.[0];
 var sceneParts = () => load3(partsPath);
 var takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
@@ -456,7 +457,7 @@ function joinResolver(board, projected, snapshot, nativeSpeech, selectionError) 
       if (selections.some((other) => !sameSelection(selection, other))) return conflict("Different model selections.");
       const slots = cards.map((c) => videoSlot(c) ?? {});
       const explicit = new Set(slots.map((v) => v.tool).filter(Boolean));
-      const rates = new Set(slots.flatMap((v) => [v.fps, v.frameRate, scene.videoDirection?.fps].filter((value) => value != null)));
+      const rates = new Set(slots.flatMap((v) => [v.fps, v.frameRate, scene.videoDirection?.fps ?? v.fps ?? v.frameRate ?? 24].filter((value) => value != null)));
       if (explicit.size > 1 || rates.size > 1) return conflict("Different tools or frame rates.");
       const takes = [...new Set(cards.map((c) => projected.get(c.id)))].filter((t) => !!t);
       const members = takes.flatMap((t) => t.cards);
@@ -477,7 +478,11 @@ function joinResolver(board, projected, snapshot, nativeSpeech, selectionError) 
       const fps = candidate.owner.videoDirection?.fps ?? slots[0].fps ?? slots[0].frameRate ?? 24;
       const args = bindSelection(tool, { fps, frameRate: fps }, selection);
       const h3Extend = !!candidate.owner.videoDirection?.continuation || slots.some((v) => v.continuation);
-      const { maxSeconds } = assessVideoDuration(tool, { ...args, h3Extend });
+      let { maxSeconds } = assessVideoDuration(tool, { ...args, h3Extend });
+      if (maxSeconds && tool === "astra_genai_scene" && selection.model === "minimax-h3") {
+        maxSeconds -= Math.ceil(exitHandleSeconds(candidate.owner) * fps) / fps;
+        if (maxSeconds <= 0) return conflict("The outgoing transition consumes the available frames.");
+      }
       const facts = { shotIds, tool, operation: route.operation, fps, maxSeconds, joinVoice };
       if (!maxSeconds || takes.some((t) => t.owner.videoDirection?.continuation || t.owner.videoDirection?.audio || t.owner.videoDirection?.sourceVideoPath || t.owner.videoDirection?.motionReferencePaths?.length) || slots.some((v) => v.continuation || v.sourceVideoPath || v.motionReferencePaths?.length))
         return { ...facts, status: "unknown", reason: "Confirm the combined operation and media inputs." };
@@ -579,7 +584,7 @@ function sceneTimingContext(board, episode, only) {
       const pacing = tool === "astra_genai_scene" && selection.model === "minimax-h3" ? owner.videoDirection?.h3Pacing : void 0;
       const h3 = tool === "astra_genai_scene" && selection.model === "minimax-h3";
       const h3Extend = h3 && Boolean(owner.videoDirection?.continuation || cards.some((card) => card.visual?.video?.continuation));
-      const handle = h3 ? load3("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition) : 0;
+      const handle = h3 ? exitHandleSeconds(owner) : 0;
       const body = Math.max(pacing?.seconds ?? owner.videoDirection?.durationSeconds ?? 0, sum);
       const requested = h3 && (pacing || handle) ? (h3Extend ? genaiExtendFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), true) : genaiSceneFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), selection.model, true)) / fps : body;
       const exact = Math.round(requested * fps) / fps;

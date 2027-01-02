@@ -431,6 +431,13 @@ test('dialogue focus gathers competing changes in order without requiring a cut 
   assert.equal(question().length,1);
   card.visual.character=['princess'];
   assert.equal(question().length,0);
+  for (const visible of ['Tears well in her eyes.', 'A smile fades from Elia’s lips.']) {
+    m.visible=visible;
+    assert.equal(question().length,0);
+    m.requiresRead=true;
+    assert.equal(question().length,1);
+    delete m.requiresRead;
+  }
   m.visible='Elia flinches.';
   m.requiresRead=true;
   assert.equal(question().length,1);
@@ -464,6 +471,11 @@ test('a close size must reach the named listener by the cue', () => {
   card.visual.camera.view.subjectType='detail';
   assert.equal(count(),1);
   delete card.visual.camera.view.subjectType;
+  card.moments=[{id:'start',visible:'Elia waits.'},reaction];
+  card.shot.landing={subject:'Elia',crop:'MCU'};
+  assert.equal(count(),0);
+  card.shot.landing.subject='Jinsu';
+  assert.equal(count(),1);
   card.moments=[{id:'start',visible:'They approach.'},reaction,{id:'end',visible:'They stop.'}];
   card.shot.cameraWork.technique='camera.dolly-in';
   card.shot.landing={subject:'Elia',crop:'close-up'};

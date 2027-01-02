@@ -1155,9 +1155,12 @@
     if (!shotVideo().moments.composed(win)) return [];
     const cards = win.SCENES || [];
     const scenes = new Map((win.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
+    const reserved = new Set();
     return sceneBoundaries(win,sceneTimings).flatMap(join => {
       const {left,right,exitTransition,sameTime,samePlace,timeContinues} = join;
-      if (sceneNo != null && left.no !== sceneNo && right.no !== sceneNo) return [];
+      const inScope = sceneNo == null || left.no === sceneNo || right.no === sceneNo;
+      const merge = join.reviewCandidate && left.shotIds.length === 1 && right.shotIds.length === 1;
+      if (!inScope && !merge) return [];
       if (join.reason || left.locationConflict || right.locationConflict || samePlace === false ||
           sameTime === false && !timeContinues || exitTransition.transition !== 'cut') return [];
       const pair = [cards[left.lastShot],cards[right.firstShot]];
@@ -1170,13 +1173,19 @@
       const sameState = (pair[0].shot?.location?.endStateId ?? pair[0].shot?.location?.stateId);
       if (sameState && pair[1].shot?.location?.stateId && sameState !== pair[1].shot.location.stateId) return [];
       const lengths = pair.map(s=>shotVideo().moments.reviewTiming(s,scenes.get(s.scene),win.STORY?.language).seconds);
-      if (!lengths.every(n=>n>0)) return [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
+      if (!lengths.every(n=>n>0)) return !inScope ? [] : [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
         what:'shot_continuity_review: rehearse ' + pair.map(s=>s.id).join(' and ') + ' before deciding on a cut.'}];
       const combinedSeconds = Number((lengths[0]+lengths[1]).toFixed(9));
       const assessment=shotVideo().moments.joinAssessment(pair,sceneTimings,joinContext);
       if (lengths[0]+lengths[1] > assessment.limit+1e-9) return [];
+      // Reserve before filtering to a scene. A scoped read of C must not
+      // propose B + C after the complete read has already demanded A + B.
+      if (merge) {
+        if (pair.some(card=>reserved.has(card))) return [];
+        pair.forEach(card=>reserved.add(card));
+      }
+      if (!inScope) return [];
       if (assessment.provisional) joinContext?.unverified?.(pair);
-      const merge = known && left.shotIds.length === 1 && right.shotIds.length === 1;
       if (merge) return [{level:'bad',code:'shot_merge_candidate',where:'scene ' + right.no,
         what:'shot_merge_candidate: ' + pair.map(s=>s.id).join(' → ') + ' (' + combinedSeconds +
           's). Stage this exchange in one shot with one prompt. To retain the cut give boundaryBefore.keepCutReason on the incoming card.'}];
