@@ -76,6 +76,8 @@ export interface ShotDirectingContext {
 export interface SequenceDirectingContext {
   format: TargetFormat;
   isV2: boolean;
+  /** Match an authored cue to a principal without assuming the speaker is in frame. */
+  castNames?: ReadonlyMap<string, ReadonlySet<string>>;
   videoType?: string;
   sceneNo?: number;
   stagedAction?: boolean;
@@ -337,6 +339,22 @@ function indexCycleMaps(cycleGroups: readonly CycleGroupRef[]): {
   return { cycleByShot, stepsByShot };
 }
 
+function castNames(board: Board) {
+  const names = new Map<string, Set<string>>();
+  for (const rows of [(board.STORY as {cast?: unknown})?.cast, (board.SB_DOC as {characters?: unknown})?.characters]) {
+    if (!rows || typeof rows !== 'object') continue;
+    for (const [key, row] of Object.entries(rows)) {
+      const id = trimText(row?.id) ?? (!Array.isArray(rows) ? key : undefined);
+      const name = trimText(row?.name);
+      if (id && name) {
+        if (!names.has(id)) names.set(id, new Set());
+        names.get(id)!.add(name);
+      }
+    }
+  }
+  return names;
+}
+
 export function buildSequenceDirectingContext(
   board: Board,
   scene: Scene | undefined,
@@ -364,6 +382,7 @@ export function buildSequenceDirectingContext(
   return {
     format,
     isV2,
+    castNames: castNames(board),
     ...(scene?.no !== undefined ? { sceneNo: scene.no } : {}),
     ...(stagedAction !== undefined ? { stagedAction } : {}),
     ...(actionKind ? { actionKind } : {}),
@@ -463,6 +482,7 @@ export function buildBoardDirectingContext(
   return {
     format,
     isV2,
+    castNames: castNames(board),
     videoType: episodeVideoType(options.storyboardDir),
     ...(options.draftScene ? { sceneNo: options.draftScene.sceneNo } : {}),
     cycleGroups,

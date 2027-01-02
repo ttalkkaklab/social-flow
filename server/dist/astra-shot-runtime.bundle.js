@@ -47,6 +47,69 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// ../skills/_shared/video-duration.js
+var require_video_duration = __commonJS({
+  "../skills/_shared/video-duration.js"(exports, module) {
+    "use strict";
+    function positive(value, name2) {
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0)
+        throw new Error(name2 + " must be finite positive seconds");
+      return value;
+    }
+    function nonnegative(value, name2) {
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+        throw new Error(name2 + " must be finite nonnegative seconds");
+      return value;
+    }
+    function minimumDuration3(requiredSeconds, limits) {
+      positive(requiredSeconds, "requiredSeconds");
+      let durationSeconds, numFrames;
+      if (limits.seconds) {
+        durationSeconds = limits.seconds.find((seconds2) => seconds2 >= requiredSeconds);
+      } else if (limits.frameRate !== void 0) {
+        const fps = positive(limits.frameRate, "frameRate");
+        const offset = limits.frameOffset ?? 1;
+        numFrames = Math.max(limits.min, offset + limits.step * Math.ceil((requiredSeconds * fps - offset) / limits.step));
+        if (numFrames / fps < requiredSeconds) numFrames += limits.step;
+        while (numFrames - limits.step >= limits.min && (numFrames - limits.step) / fps >= requiredSeconds)
+          numFrames -= limits.step;
+        if (numFrames <= limits.max) durationSeconds = numFrames / fps;
+      } else {
+        durationSeconds = Math.max(limits.min, Math.ceil(requiredSeconds));
+        if (durationSeconds > limits.max) durationSeconds = void 0;
+      }
+      if (durationSeconds === void 0) throw new Error("Required " + requiredSeconds + "s exceeds this route's duration limit; split or replan the shot. No truncation or automatic model switch.");
+      return {
+        requiredSeconds,
+        requestedSeconds: durationSeconds,
+        excessSeconds: durationSeconds - requiredSeconds,
+        ...numFrames === void 0 ? { durationSeconds } : { numFrames, frameRate: limits.frameRate }
+      };
+    }
+    function shotTiming(scene, { performanceSeconds, audioSeconds, edit: edit2 = {}, outputFps = 30 } = {}) {
+      const plannedSeconds = positive(scene.duration, "scene.duration");
+      const measured = [performanceSeconds, audioSeconds].filter((value) => value !== void 0 && value !== null);
+      for (const value of measured) nonnegative(value, "measured duration");
+      const pre = nonnegative(edit2.pre ?? 0, "edit.pre");
+      const post = nonnegative(edit2.post ?? 0, "edit.post");
+      const sourceIn = nonnegative(edit2.in ?? scene.edit?.in ?? 0, "edit.in");
+      const handle = nonnegative(edit2.handle ?? 0, "outgoing handle");
+      const fps = positive(outputFps, "outputFps");
+      const body = Math.max(plannedSeconds, measured.length ? Math.max(...measured) + pre + post : plannedSeconds);
+      const bodySeconds = Math.ceil(body * fps) / fps;
+      const handleSeconds = Math.ceil(handle * fps) / fps;
+      return {
+        plannedSeconds,
+        bodySeconds,
+        sourceIn,
+        handleSeconds,
+        requiredSeconds: sourceIn + bodySeconds + handleSeconds
+      };
+    }
+    module.exports = { minimumDuration: minimumDuration3, shotTiming };
+  }
+});
+
 // node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS({
   "node_modules/graceful-fs/polyfills.js"(exports, module) {
@@ -1123,7 +1186,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load26();
+          load28();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1246,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load26 = function load27() {
+      load28 = function load29() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1263,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load26;
+      module.exports.load = load28;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1299,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load26;
+    var load28;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -28345,7 +28408,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load26;
+    exports.load = load28;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -28481,7 +28544,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load26() {
+    function load28() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -28519,7 +28582,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load26;
+    exports.load = load28;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -28661,7 +28724,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load26() {
+    function load28() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -45847,68 +45910,206 @@ var require_src5 = __commonJS({
   }
 });
 
-// ../skills/_shared/video-duration.js
-var require_video_duration = __commonJS({
-  "../skills/_shared/video-duration.js"(exports, module) {
-    "use strict";
-    function positive(value, name2) {
-      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0)
-        throw new Error(name2 + " must be finite positive seconds");
-      return value;
-    }
-    function nonnegative(value, name2) {
-      if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-        throw new Error(name2 + " must be finite nonnegative seconds");
-      return value;
-    }
-    function minimumDuration2(requiredSeconds, limits) {
-      positive(requiredSeconds, "requiredSeconds");
-      let durationSeconds, numFrames;
-      if (limits.seconds) {
-        durationSeconds = limits.seconds.find((seconds2) => seconds2 >= requiredSeconds);
-      } else if (limits.frameRate !== void 0) {
-        const fps = positive(limits.frameRate, "frameRate");
-        const offset = limits.frameOffset ?? 1;
-        numFrames = Math.max(limits.min, offset + limits.step * Math.ceil((requiredSeconds * fps - offset) / limits.step));
-        if (numFrames / fps < requiredSeconds) numFrames += limits.step;
-        while (numFrames - limits.step >= limits.min && (numFrames - limits.step) / fps >= requiredSeconds)
-          numFrames -= limits.step;
-        if (numFrames <= limits.max) durationSeconds = numFrames / fps;
-      } else {
-        durationSeconds = Math.max(limits.min, Math.ceil(requiredSeconds));
-        if (durationSeconds > limits.max) durationSeconds = void 0;
-      }
-      if (durationSeconds === void 0) throw new Error("Required " + requiredSeconds + "s exceeds this route's duration limit; split or replan the shot. No truncation or automatic model switch.");
-      return {
-        requiredSeconds,
-        requestedSeconds: durationSeconds,
-        excessSeconds: durationSeconds - requiredSeconds,
-        ...numFrames === void 0 ? { durationSeconds } : { numFrames, frameRate: limits.frameRate }
-      };
-    }
-    function shotTiming(scene, { performanceSeconds, audioSeconds, edit: edit2 = {}, outputFps = 30 } = {}) {
-      const plannedSeconds = positive(scene.duration, "scene.duration");
-      const measured = [performanceSeconds, audioSeconds].filter((value) => value !== void 0 && value !== null);
-      for (const value of measured) nonnegative(value, "measured duration");
-      const pre = nonnegative(edit2.pre ?? 0, "edit.pre");
-      const post = nonnegative(edit2.post ?? 0, "edit.post");
-      const sourceIn = nonnegative(edit2.in ?? scene.edit?.in ?? 0, "edit.in");
-      const handle = nonnegative(edit2.handle ?? 0, "outgoing handle");
-      const fps = positive(outputFps, "outputFps");
-      const body = Math.max(plannedSeconds, measured.length ? Math.max(...measured) + pre + post : plannedSeconds);
-      const bodySeconds = Math.ceil(body * fps) / fps;
-      const handleSeconds = Math.ceil(handle * fps) / fps;
-      return {
-        plannedSeconds,
-        bodySeconds,
-        sourceIn,
-        handleSeconds,
-        requiredSeconds: sourceIn + bodySeconds + handleSeconds
-      };
-    }
-    module.exports = { minimumDuration: minimumDuration2, shotTiming };
+// src/timing-check.ts
+import { createRequire as createRequire4 } from "node:module";
+
+// src/project.ts
+import * as nodeModule from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var loadFromHere = nodeModule.createRequire(import.meta.url);
+var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
+
+// ../skills/_shared/genai-scene-limits.json
+var genai_scene_limits_default = {
+  maxReferencedCharacters: 2,
+  maxCharacterImages: 2,
+  h3Frames: { min: 124, max: 345, step: 17, offset: 5, fps: 24 }
+};
+
+// src/genai-frames.ts
+var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
+var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
+var H3_FRAMES = genai_scene_limits_default.h3Frames;
+var H3_EXTEND_OVERLAP_FRAMES = 22;
+var H3_EXTEND_FRAMES = {
+  min: H3_FRAMES.min - H3_EXTEND_OVERLAP_FRAMES,
+  max: H3_FRAMES.max - H3_EXTEND_OVERLAP_FRAMES,
+  step: H3_FRAMES.step,
+  offset: 0,
+  fps: H3_FRAMES.fps
+};
+var H3_GENERATION_ID_RE = /^[0-9a-f]{32}$/;
+function genaiExtendFrames(frames, holdToMinDuration = false) {
+  const rounded = H3_EXTEND_FRAMES.step * Math.ceil(Math.max(1, frames) / H3_EXTEND_FRAMES.step);
+  return holdToMinDuration ? Math.max(H3_EXTEND_FRAMES.min, rounded) : rounded;
+}
+function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
+  if (model3 === "minimax-h3") {
+    const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
+    return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
   }
-});
+  return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
+}
+
+// src/duration-check.ts
+var import_video_duration = __toESM(require_video_duration(), 1);
+import { createRequire as createRequire2 } from "node:module";
+
+// src/ltx-api-limits.ts
+var LTX_API_RESOLUTIONS = {
+  "720p": ["1280x720", "720x1280", "720x720", "1080x720", "720x1080"],
+  "1080p": ["1920x1080", "1080x1920", "1080x1080", "1620x1080", "1080x1620"],
+  "1440p": ["2560x1440", "1440x2560", "1440x1440", "2160x1440", "1440x2160"],
+  "4k": ["3840x2160", "2160x3840", "2160x2160", "3240x2160", "2160x3240"]
+};
+var ltxApiTier = (resolution3) => Object.entries(LTX_API_RESOLUTIONS).find(([, sizes]) => sizes.includes(resolution3))?.[0];
+function ltxApiSeconds(model3, resolution3, fps = 24) {
+  const long = model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") && fps <= 25;
+  return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
+}
+var ltxApiAudioMax = (model3, resolution3) => model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
+
+// src/duration-check.ts
+var H3_FRAMES2 = genai_scene_limits_default.h3Frames;
+var load = createRequire2(import.meta.url);
+var timingCatalog = () => load("./timing-catalog.json");
+function modelTiming(tool, model3) {
+  const adapter = timingCatalog().adapters[tool];
+  return model3 && adapter?.models?.[model3] || adapter;
+}
+var astraDurationTools = ["astra_text2video", "astra_img2video", "astra_keyframe_video", "astra_audio2video"];
+function videoDurationLimits(tool, input = {}) {
+  const {
+    adapters,
+    DEFAULT_SEEDANCE_MODEL: DEFAULT_SEEDANCE_MODEL2,
+    seedance: seedance2,
+    DESKTOP_SECONDS: DESKTOP_SECONDS2,
+    minimax,
+    MINIMAX_MAX_SECONDS: MINIMAX_MAX_SECONDS2,
+    HEYGEN_SECONDS: HEYGEN_SECONDS2,
+    GENAI_MSR_FRAMES: GENAI_MSR_FRAMES2,
+    ASTRA_VIDEO_MIN_FRAMES: ASTRA_VIDEO_MIN_FRAMES2,
+    ASTRA_VIDEO_FRAME_LIMITS: ASTRA_VIDEO_FRAME_LIMITS2,
+    ASTRA_VIDEO_FRAME_STEP: ASTRA_VIDEO_FRAME_STEP2,
+    localFrames,
+    FASTH3_MAX_RGB_BYTES: FASTH3_MAX_RGB_BYTES2
+  } = timingCatalog();
+  let limits;
+  if (tool.startsWith("seedance_")) {
+    const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL2;
+    const spec = seedance2[String(model3)];
+    if (!Array.isArray(spec)) throw new Error("Unknown Seedance model: " + String(model3));
+    limits = { min: spec[0], max: spec[1] };
+  } else if (["astra_genai_desktop_text2video", "astra_genai_desktop_img2video", "astra_genai_desktop_keyframes"].includes(tool)) {
+    limits = { seconds: DESKTOP_SECONDS2 };
+  } else if (tool === "ltx_api_audio2video") {
+    limits = { min: 2, max: ltxApiAudioMax(String(input.model), String(input.resolution ?? "1920x1080")) };
+  } else if (tool === "ltx_api_img2video") {
+    limits = { seconds: ltxApiSeconds(String(input.model ?? "ltx-2-5-pro"), String(input.resolution ?? "1920x1080"), Number(input.fps ?? 24)) };
+  } else if (adapters[tool]?.seconds) {
+    const adapter = adapters[tool];
+    if (adapter.supported && input.model != null && !adapter.supported.includes(String(input.model))) {
+      if (adapter.engine === "muse") throw new Error("Unknown Meta Muse model: " + String(input.model));
+      const provider = adapter.engine[0].toUpperCase() + adapter.engine.slice(1);
+      throw new Error(`video_engine_unsupported: unsupported ${provider} model "${input.model}" (available: ${adapter.supported.join(", ")})`);
+    }
+    limits = { seconds: input.lastImagePath && adapter.ending ? adapter.ending : modelTiming(tool, String(input.model ?? "")).seconds };
+  } else if (tool.startsWith("minimax_")) {
+    const spec = minimax[String(input.model ?? "MiniMax-H3")];
+    if (!Number.isFinite(spec)) throw new Error("Unknown MiniMax model: " + String(input.model));
+    limits = { min: spec, max: MINIMAX_MAX_SECONDS2 };
+  } else if (tool.startsWith("heygen_")) {
+    limits = { ...HEYGEN_SECONDS2 };
+  } else if (tool === "astra_genai_msr") {
+    limits = { ...GENAI_MSR_FRAMES2, frameRate: input.frameRate ?? GENAI_MSR_FRAMES2.frameRate };
+  } else if (tool === "astra_genai_reference" || (tool === "astra_genai_text2video" || tool === "astra_genai_img2video") && input.model === "minimax-h3") {
+    if (input.fps !== void 0 && input.fps !== H3_FRAMES2.fps)
+      throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
+    limits = { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps };
+  } else if (tool === "astra_genai_scene") {
+    if (input.model === "minimax-h3" && input.fps !== void 0 && input.fps !== H3_FRAMES2.fps)
+      throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
+    const h3Extend = input.model === "minimax-h3" && Boolean(input.extendReceiptPath || input.extendGenerationId || input.h3Extend);
+    limits = input.model === "minimax-h3" ? h3Extend ? { min: H3_EXTEND_FRAMES.min, max: H3_EXTEND_FRAMES.max, step: H3_EXTEND_FRAMES.step, frameOffset: H3_EXTEND_FRAMES.offset, frameRate: H3_EXTEND_FRAMES.fps } : { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps } : { ...GENAI_MSR_FRAMES2, frameRate: input.fps ?? GENAI_MSR_FRAMES2.frameRate };
+  } else if (astraDurationTools.includes(tool)) {
+    const mode = tool === "astra_audio2video" ? "audio2video" : tool === "astra_keyframe_video" ? "keyframe" : input.tier === "guided" ? "guided" : input.tier === "fast" ? "guided_fast" : input.tier === "hq" ? "guided_hq" : "generate";
+    const frameRate = input.frameRate ?? 24;
+    if (typeof frameRate !== "number" || !Number.isFinite(frameRate) || frameRate < 1 || frameRate > 60)
+      throw new Error("frameRate must be finite in 1..60");
+    limits = { min: ASTRA_VIDEO_MIN_FRAMES2, max: ASTRA_VIDEO_FRAME_LIMITS2[mode], step: ASTRA_VIDEO_FRAME_STEP2, frameRate };
+  } else {
+    const local3 = localFrames[tool === "mlx_video_generate" ? "ltx_video_generate" : tool];
+    if (!local3?.frameRate) return null;
+    limits = { ...local3 };
+    if (tool === "fasth3_omni_reference") {
+      const width = input.width ?? 768, height = input.height ?? 448;
+      if (typeof width !== "number" || typeof height !== "number" || width <= 0 || height <= 0)
+        throw new Error("Invalid FastH3 dimensions");
+      const offset = limits.frameOffset ?? 1;
+      limits.max = offset + limits.step * Math.floor((Math.min(limits.max, Math.floor(FASTH3_MAX_RGB_BYTES2 / (width * height * 3))) - offset) / limits.step);
+    }
+  }
+  if (limits.frameRate !== void 0 && (typeof limits.frameRate !== "number" || !Number.isFinite(limits.frameRate) || limits.frameRate < 1 || limits.frameRate > 60))
+    throw new Error("frameRate must be finite in 1..60");
+  return limits;
+}
+function acceptsLocalModel(tool, id5) {
+  if (tool === "ltx_video_generate" || tool === "mlx_video_generate") return /ltx/i.test(id5);
+  return tool === "fasth3_omni_reference" && timingCatalog().LOCAL_H3_MODELS.includes(id5);
+}
+
+// src/prompt-language.ts
+import { createRequire as createRequire3 } from "node:module";
+var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
+var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
+function actionQuotation(before) {
+  return /\b(?:on|upon|after|before|during|at|while|as|when|on hearing|at the words?|on the words?|at the line|on the line)\s*$/iu.test(before);
+}
+function* quotedSegments(prompt, lines = []) {
+  const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
+  const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
+  for (const quote of prompt.matchAll(pattern)) {
+    if (/^['‘]n['’]$/i.test(quote[0]) && /\brock[ \t]+$/i.test(prompt.slice(0, quote.index)) && /^[ \t]+roll\b/i.test(prompt.slice(quote.index + quote[0].length))) continue;
+    yield quote;
+  }
+}
+var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
+function nonEnglishOutsideQuotes(prompt, lines = []) {
+  let start = 0;
+  for (const quote of quotedSegments(prompt, lines)) {
+    const outside = prompt.slice(start, quote.index).match(NON_LATIN_RUN);
+    if (outside) return outside[0];
+    start = quote.index + quote[0].length;
+  }
+  const match = prompt.slice(start).match(NON_LATIN_RUN);
+  return match ? match[0] : null;
+}
+var load2 = createRequire3(import.meta.url);
+function checkVoiceoverDirection(direction, lines, compiled = false) {
+  const contract2 = load2("../../skills/_shared/voiceover-direction.js");
+  contract2.checkVoiceoverDirection(direction, lines, compiled);
+  if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
+    contract2.checkThoughtPerformance(direction);
+}
+
+// src/timing-check.ts
+var load3 = createRequire4(import.meta.url);
+function selectedVideoTool(selection, operation = selection.operation) {
+  if (operation === "image" && selection.engine === "mlx" && selection.model && acceptsLocalModel("ltx_video_generate", selection.model))
+    return "ltx_video_generate";
+  if (selection.engine === "astra-genai") {
+    if (operation === "scene") return "astra_genai_scene";
+    if (operation === "text") return "astra_genai_text2video";
+    if (operation === "image") return "astra_genai_img2video";
+    if (operation === "audio") return selection.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
+    if (operation === "reference") {
+      return selection.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
+    }
+    return void 0;
+  }
+  return Object.entries(timingCatalog().adapters).find(([name2, a]) => a.engine === selection.engine && a.operation === operation && (a.engine !== "mlx" || !selection.model || acceptsLocalModel(name2, selection.model)))?.[0];
+}
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -50044,8 +50245,8 @@ function validateMlxImageOperation(model3, operation, args) {
 // src/config.ts
 import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
-function loadEnvFile(file2 = join(process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow"), ".env")) {
+import { delimiter, join as join2 } from "node:path";
+function loadEnvFile(file2 = join2(process.env.SNS_TOKEN_DIR || join2(homedir(), ".config", "social-flow"), ".env")) {
   for (const [key, value] of Object.entries(process.env)) {
     if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
   }
@@ -50136,15 +50337,15 @@ var config = {
   youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
   requestTimeoutMs: 15e3
 };
-var snsTokenDir = process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow");
+var snsTokenDir = process.env.SNS_TOKEN_DIR || join2(homedir(), ".config", "social-flow");
 var defaultSnsCredentialFiles = {
-  THREADS: process.env.THREADS_TOKEN_FILE || join(snsTokenDir, "threads_token"),
-  INSTAGRAM: process.env.INSTAGRAM_TOKEN_FILE || join(snsTokenDir, "instagram_token"),
-  FACEBOOK: process.env.FACEBOOK_PAGE_TOKEN_FILE || join(snsTokenDir, "facebook_page_token"),
-  YOUTUBE: process.env.YOUTUBE_OAUTH_FILE || join(snsTokenDir, "youtube-oauth-client.json"),
-  TIKTOK: process.env.TIKTOK_OAUTH_FILE || join(snsTokenDir, "tiktok-oauth.json")
+  THREADS: process.env.THREADS_TOKEN_FILE || join2(snsTokenDir, "threads_token"),
+  INSTAGRAM: process.env.INSTAGRAM_TOKEN_FILE || join2(snsTokenDir, "instagram_token"),
+  FACEBOOK: process.env.FACEBOOK_PAGE_TOKEN_FILE || join2(snsTokenDir, "facebook_page_token"),
+  YOUTUBE: process.env.YOUTUBE_OAUTH_FILE || join2(snsTokenDir, "youtube-oauth-client.json"),
+  TIKTOK: process.env.TIKTOK_OAUTH_FILE || join2(snsTokenDir, "tiktok-oauth.json")
 };
-var disabledToolsFile = join(snsTokenDir, "disabled-tools.json");
+var disabledToolsFile = join2(snsTokenDir, "disabled-tools.json");
 function requireGeminiKey() {
   if (!config.geminiApiKey) {
     throw new Error(
@@ -50310,7 +50511,7 @@ var text2ImageSchema = common2.superRefine((a, ctx) => validate(a, false, ctx));
 var img2ImgSchema = editing.superRefine((a, ctx) => validate(a, true, ctx));
 
 // src/speech-acting.ts
-import * as nodeModule from "node:module";
+import * as nodeModule2 from "node:module";
 var actingText = external_exports.string().trim().min(1).max(1e3);
 var actingSchema = external_exports.object({
   context: actingText.optional(),
@@ -50324,12 +50525,12 @@ var actingSchema = external_exports.object({
   tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
 }).strict();
 function compileActing(text4, acting, voice) {
-  const shared4 = nodeModule.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+  const shared4 = nodeModule2.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
   return shared4.compileActing(text4, actingSchema.parse(acting || {}), voice);
 }
 
 // src/action-spec.ts
-import { createRequire as createRequire2 } from "node:module";
+import { createRequire as createRequire6 } from "node:module";
 var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/);
 var label = external_exports.string().regex(/^[A-Za-z][A-Za-z'-]*( [A-Za-z][A-Za-z'-]*){0,3}$/);
 var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
@@ -50452,7 +50653,7 @@ var actionResolveSchema = external_exports.object({
   previousDigest: revision.optional(),
   edits: external_exports.array(external_exports.object({ path: external_exports.string().max(160), before: editValue, value: editValue }).strict()).min(1).max(64).optional()
 }).strict();
-var load = createRequire2(import.meta.url);
+var load4 = createRequire6(import.meta.url);
 
 // src/shot-size.ts
 var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
@@ -50516,7 +50717,7 @@ var rules = [
 ];
 
 // src/viewer-intent.ts
-import { createRequire as createRequire3 } from "node:module";
+import { createRequire as createRequire7 } from "node:module";
 
 // src/routing-files.ts
 import * as fs from "node:fs";
@@ -50582,56 +50783,22 @@ function replaceBoardFile(directory, temporary, target, expected, evidence = [])
 }
 
 // src/viewer-intent.ts
-var loadIntentContract = createRequire3(import.meta.url);
+var loadIntentContract = createRequire7(import.meta.url);
 
 // src/directing-context.ts
-import { createRequire as createRequire4 } from "node:module";
-var load2 = createRequire4(import.meta.url);
+import { createRequire as createRequire8 } from "node:module";
+var load5 = createRequire8(import.meta.url);
 
 // src/directing-resolver.ts
-import { createRequire as createRequire5 } from "node:module";
-var loadResolverMod = createRequire5(import.meta.url);
-var loadContract = createRequire5(import.meta.url);
+import { createRequire as createRequire9 } from "node:module";
+var loadResolverMod = createRequire9(import.meta.url);
+var loadContract = createRequire9(import.meta.url);
 
 // src/shot-composition.ts
-import * as nodeModule2 from "node:module";
-
-// src/prompt-language.ts
-import { createRequire as createRequire6 } from "node:module";
-var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
-var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
-function actionQuotation(before) {
-  return /\b(?:on|upon|after|before|during|at|while|as|when|on hearing|at the words?|on the words?|at the line|on the line)\s*$/iu.test(before);
-}
-function* quotedSegments(prompt, lines = []) {
-  const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
-  const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
-  for (const quote of prompt.matchAll(pattern)) {
-    if (/^['‘]n['’]$/i.test(quote[0]) && /\brock[ \t]+$/i.test(prompt.slice(0, quote.index)) && /^[ \t]+roll\b/i.test(prompt.slice(quote.index + quote[0].length))) continue;
-    yield quote;
-  }
-}
-var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
-function nonEnglishOutsideQuotes(prompt, lines = []) {
-  let start = 0;
-  for (const quote of quotedSegments(prompt, lines)) {
-    const outside = prompt.slice(start, quote.index).match(NON_LATIN_RUN);
-    if (outside) return outside[0];
-    start = quote.index + quote[0].length;
-  }
-  const match = prompt.slice(start).match(NON_LATIN_RUN);
-  return match ? match[0] : null;
-}
-var load3 = createRequire6(import.meta.url);
-function checkVoiceoverDirection(direction, lines, compiled = false) {
-  const contract2 = load3("../../skills/_shared/voiceover-direction.js");
-  contract2.checkVoiceoverDirection(direction, lines, compiled);
-  if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
-    contract2.checkThoughtPerformance(direction);
-}
+import * as nodeModule3 from "node:module";
 
 // src/video-prompt.ts
-import { createRequire as createRequire7 } from "node:module";
+import { createRequire as createRequire10 } from "node:module";
 
 // src/scene-edit-grammar.ts
 var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
@@ -50831,11 +50998,11 @@ var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketed
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-prompt.ts
-var load4 = createRequire7(import.meta.url);
+var load6 = createRequire10(import.meta.url);
 var object2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function planVideoPerformance(shot2, options = {}) {
-  const acting = load4("../../skills/_shared/scene-acting.js");
+  const acting = load6("../../skills/_shared/scene-acting.js");
   const timeline = acting.planScenePerformance(shot2, options.measureAudio);
   return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
 }
@@ -50873,7 +51040,7 @@ function cameraMoveWords(camera) {
     const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
     return sentence("The camera " + (wording === "slow" ? "slowly " : "") + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
   }
-  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
+  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
   const name2 = movement.toLowerCase().replace(/-/g, " ");
   const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
   const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
@@ -50894,7 +51061,7 @@ function cameraMoveWords(camera) {
 function cameraMoveUnknown(movement) {
   const value = movement.trim(), name2 = value.toLowerCase().replace(/-/g, " ");
   if (!name2 || heldMove.test(value) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
-  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
+  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
   return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
 }
 function cameraMoveUnknownWarning(movement) {
@@ -51047,13 +51214,13 @@ function rackTiming(card) {
 }
 function viewpointLockWords(view, views, options) {
   if (!view || typeof view !== "object" || Array.isArray(view)) return "";
-  const helper2 = views ?? load4("../../skills/storyboard/references/shot-view.js");
+  const helper2 = views ?? load6("../../skills/storyboard/references/shot-view.js");
   return sentence(text(helper2.viewpointLock(view, options)));
 }
 function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const plan = object2(shot2.shot), camera = object2(object2(shot2.visual).camera);
-  const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
-  const views = load4("../../skills/storyboard/references/shot-view.js");
+  const words2 = load6("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const views = load6("../../skills/storyboard/references/shot-view.js");
   const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
   const movement = text(camera.movement);
   const moving = Boolean(movement && !/^(static|fixed|locked)/i.test(movement) && text(camera.amplitude) !== "micro");
@@ -51062,8 +51229,8 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
   if (lockWords && nonEnglishOutsideQuotes(lockWords))
     throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.perspectiveDetail and viewerId must be English`);
-  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
-  const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
+  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
+  const contract2 = load6("../../skills/storyboard/references/structure-contract.js");
   const frame2 = directions().framing(shot2);
   const inputs2 = object2(shot2.visual).characterInputs;
   const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object2(person).visibility)));
@@ -51125,7 +51292,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   ].filter(Boolean))];
   return { viewWords, lockWords, lightingLock, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
-var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
+var directions = () => load6("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
 }
@@ -51166,7 +51333,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const motion2 = object2(design.motion);
   const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object2(beat2).state)).filter(Boolean))];
   const performance2 = planVideoPerformance(shot2, { ...options, mode });
-  const acting = load4("../../skills/_shared/scene-acting.js");
+  const acting = load6("../../skills/_shared/scene-acting.js");
   const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
   const worn = expressionWords(shot2, names);
   const called = (id5) => names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5;
@@ -51245,7 +51412,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
 }
 
 // src/msr-opening.ts
-import { createRequire as createRequire8 } from "node:module";
+import { createRequire as createRequire11 } from "node:module";
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -51253,13 +51420,13 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
   position: external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
-var load5 = createRequire8(import.meta.url);
+var load7 = createRequire11(import.meta.url);
 var lightingText = external_exports.string().trim().min(1).superRefine((value, ctx) => {
   if (nonEnglishOutsideQuotes(value))
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Write lighting direction in English" + QUOTED_WORDS });
   if (/[{}]/.test(value))
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Do not place template placeholders ({...}) inside lighting fields" });
-  const bg = load5("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const bg = load7("../../skills/storyboard/references/assemble-bg-prompt.js");
   const banned = bg.bannedHits(value);
   if (banned.length)
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Banned camera-relative lighting wording "${banned[0].match}": ${banned[0].why}` });
@@ -51369,7 +51536,7 @@ var shotLightingSchema = external_exports.discriminatedUnion("mode", [
   sculptedShotLightingSchema
 ]);
 var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id5) => {
-  const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id5);
+  const move = load7("../../skills/storyboard/references/scene-direction.js").movement(id5);
   return !!move && move !== "static";
 }, "Choose a moving camera technique. " + whereAHoldGoes);
 var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
@@ -51432,7 +51599,7 @@ var sceneDefaultsSchema = external_exports.object({
     "Give each held beat one reason"
   ).optional().describe("Beats that hold for a stated reason: what staying still does for the viewer, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
   cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
-  camera: sceneText.refine((id5) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id5), "Choose a movement ID from the camera catalogue").optional(),
+  camera: sceneText.refine((id5) => !!load7("../../skills/storyboard/references/scene-direction.js").movement(id5), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
   depthPolicy: sceneText.optional(),
   lensPolicy: sceneText.optional(),
@@ -51589,7 +51756,7 @@ function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
 }
 
 // src/shot-composition.ts
-var reference = nodeModule2.createRequire(import.meta.url);
+var reference = nodeModule3.createRequire(import.meta.url);
 var id3 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 var momentIdsSchema = external_exports.array(id3).length(1);
 var frameSize = external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
@@ -51681,8 +51848,8 @@ function checkSourceCoverage(beats, ctx) {
 var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
 
 // src/shot-image-direction.ts
-import { createRequire as createRequire10 } from "node:module";
-var load6 = createRequire10(import.meta.url);
+import { createRequire as createRequire13 } from "node:module";
+var load8 = createRequire13(import.meta.url);
 var visible = external_exports.string().trim().min(1).refine((s2) => !nonEnglishOutsideQuotes(s2), "Write visible cues in English.");
 var imageDirectionSchema = external_exports.object({
   evidence: visible.optional().describe("The detail the viewer should notice now, in English. Leave later discoveries out."),
@@ -51691,8 +51858,8 @@ var imageDirectionSchema = external_exports.object({
 }).strict();
 
 // src/shot-image-basis.ts
-import { createRequire as createRequire11 } from "node:module";
-var load7 = createRequire11(import.meta.url);
+import { createRequire as createRequire14 } from "node:module";
+var load9 = createRequire14(import.meta.url);
 
 // src/background-action.ts
 var otherDirections = [
@@ -51738,7 +51905,7 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
 });
 
 // src/shot-readiness.ts
-import { createRequire as createRequire31 } from "node:module";
+import { createRequire as createRequire18 } from "node:module";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -51799,7 +51966,7 @@ function verifyImageFile(file2) {
 }
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire14 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 
 // node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
@@ -51824,13 +51991,13 @@ function shapeOf(node, depth) {
 var inputShape = (node) => [2, 1, 0].map((depth) => shapeOf(node, depth)).find((text4) => text4.length <= 400) ?? shapeOf(node, 0);
 
 // src/opening-review.ts
-import * as nodeModule3 from "node:module";
+import * as nodeModule4 from "node:module";
 var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
 
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire12 } from "node:module";
-var loadSceneRuntime = createRequire12(import.meta.url);
+import { createRequire as createRequire15 } from "node:module";
+var loadSceneRuntime = createRequire15(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51882,9 +52049,9 @@ function evaluateWindowScript(source2, options = {}) {
 }
 
 // src/opening-review.ts
-var load8 = nodeModule3.createRequire(import.meta.url);
+var load10 = nodeModule4.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load8("../../skills/storyboard/references/hook-factors.js");
+  return load10("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -52024,7 +52191,7 @@ var effectFields = {
 };
 
 // src/scene-camera-review.ts
-var load9 = createRequire14(import.meta.url);
+var load11 = createRequire17(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var conflictResolution = external_exports.object({
   code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
@@ -52122,22 +52289,33 @@ var observation = external_exports.object({
   observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
 }).strict();
 
+// src/shot-readiness.ts
+var load12 = createRequire18(import.meta.url);
+var REPAIRS = {
+  story: 'Finish the story and complete it with production_workflow authoringStage:"story" and an independent decisionRead.',
+  outline: "Correct the named field with story_sequence, story_scene, story_shot or shot_characters.",
+  direction: "Direct the shot with storyboard_shot, or shot_icons for its camera move.",
+  timing: "Set the duration or the edit with storyboard_apply shotPatches.",
+  performance: "Compare storyboard_read scenarioContinuity with the board, then correct the event, line or shot where they part.",
+  staging: 'Bind the staging, then render still sheets with location_manage action:"animatic", clips:"none" and the shotId or sceneNo.',
+  assets: "Register the sheet or link it to the shot with storyboard_apply.",
+  wording: "Reword the named board field so it agrees with the planned camera move.",
+  pictures: "Restore the pinned file. Otherwise draw this slot again from the current guide under the existing authorization.",
+  camera: 'Correct the named direction, then run scene_camera_review action:"prepare".',
+  handoff: "Give an independent reader the current revision. A shot exception covers one changed shot and both of its joins.",
+  request: "Read the refusal of the actual call. It lists what that request still needs."
+};
+var STAGES = Object.keys(REPAIRS);
+
 // src/episode-dispatch.ts
 import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
 
 // src/character-proportion.ts
-import { createRequire as createRequire17 } from "node:module";
-
-// src/project.ts
-import * as nodeModule4 from "node:module";
-import { dirname, join as join2, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-var loadFromHere = nodeModule4.createRequire(import.meta.url);
-var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
+import { createRequire as createRequire20 } from "node:module";
 
 // src/video-review.ts
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -52150,7 +52328,7 @@ async function refreshUpscaledReview(source2, verification = []) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
   }
 }
-var review = () => createRequire16(import.meta.url)("../../skills/storyboard/references/video-production.js");
+var review = () => createRequire19(import.meta.url)("../../skills/storyboard/references/video-production.js");
 function refreshVideoReview(episode) {
   try {
     review().write(episode);
@@ -52172,7 +52350,7 @@ var outfitObservationSchema = external_exports.object({
 }).strict();
 
 // src/character-proportion.ts
-var load10 = createRequire17(import.meta.url);
+var load13 = createRequire20(import.meta.url);
 var FRAMINGS = [
   "full_body",
   "three_quarter_body",
@@ -52542,14 +52720,7 @@ var commerceParitySchema = external_exports.discriminatedUnion("action", [
 ]);
 
 // src/h3-scene.ts
-import { createRequire as createRequire22 } from "node:module";
-
-// ../skills/_shared/genai-scene-limits.json
-var genai_scene_limits_default = {
-  maxReferencedCharacters: 2,
-  maxCharacterImages: 2,
-  h3Frames: { min: 124, max: 345, step: 17, offset: 5, fps: 24 }
-};
+import { createRequire as createRequire25 } from "node:module";
 
 // src/media-utils.ts
 import * as fs2 from "node:fs";
@@ -52594,29 +52765,6 @@ function bareFilenameSchema(kind2) {
 }
 
 // src/genai-scene.ts
-var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
-var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
-var H3_FRAMES = genai_scene_limits_default.h3Frames;
-var H3_EXTEND_OVERLAP_FRAMES = 22;
-var H3_EXTEND_FRAMES = {
-  min: H3_FRAMES.min - H3_EXTEND_OVERLAP_FRAMES,
-  max: H3_FRAMES.max - H3_EXTEND_OVERLAP_FRAMES,
-  step: H3_FRAMES.step,
-  offset: 0,
-  fps: H3_FRAMES.fps
-};
-var H3_GENERATION_ID_RE = /^[0-9a-f]{32}$/;
-function genaiExtendFrames(frames, holdToMinDuration = false) {
-  const rounded = H3_EXTEND_FRAMES.step * Math.ceil(Math.max(1, frames) / H3_EXTEND_FRAMES.step);
-  return holdToMinDuration ? Math.max(H3_EXTEND_FRAMES.min, rounded) : rounded;
-}
-function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
-  if (model3 === "minimax-h3") {
-    const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
-    return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
-  }
-  return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
-}
 var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 var H3_SCENE_PICTURES = 9;
 var id4 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
@@ -52753,7 +52901,7 @@ var package_default = {
     node: ">=20"
   },
   scripts: {
-    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow",
+    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow && npm run bundle:timing",
     start: "node dist/index.js",
     test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
     check: "npm run build && npm test",
@@ -52763,7 +52911,8 @@ var package_default = {
     "bundle:mesh": "node build-mesh.mjs",
     "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
     "bundle:story": "node build-story-markdown.mjs",
-    "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`
+    "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`,
+    "bundle:timing": `esbuild src/timing-check.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/timing-check.bundle.cjs --define:import.meta.url=__timingUrl --banner:js="const __timingUrl = require('node:url').pathToFileURL(__filename).href;"`
   },
   dependencies: {
     "@google/genai": "^2.21.0",
@@ -55032,7 +55181,7 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire21 } from "node:module";
+import { createRequire as createRequire24 } from "node:module";
 
 // src/ltx-api-video.ts
 import { execFileSync as execFileSync5 } from "node:child_process";
@@ -55150,20 +55299,8 @@ async function saveVendorOutput(status, target, id5, verify) {
 // src/ltx-api-video.ts
 var LTX_API_BASE_URL = "https://api.ltx.io";
 var LTX_API_MODELS = ["ltx-2-5-pro", "ltx-2-5-fast"];
-var LTX_API_RESOLUTIONS = {
-  "720p": ["1280x720", "720x1280", "720x720", "1080x720", "720x1080"],
-  "1080p": ["1920x1080", "1080x1920", "1080x1080", "1620x1080", "1080x1620"],
-  "1440p": ["2560x1440", "1440x2560", "1440x1440", "2160x1440", "1440x2160"],
-  "4k": ["3840x2160", "2160x3840", "2160x2160", "3240x2160", "2160x3240"]
-};
-var ltxApiTier = (resolution3) => Object.entries(LTX_API_RESOLUTIONS).find(([, sizes]) => sizes.includes(resolution3))?.[0];
 var IMAGE_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 var AUDIO_EXT = [".wav", ".mp3", ".m4a", ".ogg"];
-function ltxApiSeconds(model3, resolution3, fps = 24) {
-  const long = model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") && fps <= 25;
-  return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
-}
-var ltxApiAudioMax = (model3, resolution3) => model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
 var common3 = {
   prompt: external_exports.string().max(5e3).describe("English action, camera and sound."),
   model: external_exports.enum(LTX_API_MODELS).default("ltx-2-5-pro").describe("LTX API model id."),
@@ -59152,7 +59289,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire21 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync6, mkdtempSync as mkdtempSync3, readFileSync as readFileSync14, rmSync as rmSync6, writeFileSync as writeFileSync5 } from "node:fs";
@@ -59365,7 +59502,7 @@ var LOCAL_VIDEO_MODELS = {
     schema: mlxVideoGenerateSchema,
     defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
     frames: { min: MIN_MLX_VIDEO_FRAMES, max: MAX_MLX_VIDEO_FRAMES, step: MLX_VIDEO_FRAME_STEP, frameRate: MLX_VIDEO_FPS },
-    acceptsModel: (id5) => /ltx/i.test(id5),
+    acceptsModel: (id5) => acceptsLocalModel("ltx_video_generate", id5),
     prepare: (raw) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw))
   },
   fasth3_omni_reference: {
@@ -59649,7 +59786,35 @@ var seedanceReferenceSchema = external_exports.object({
 }).transform((data) => ({ ...data, durationSeconds: data.durationSeconds ?? (data.omniReferenceTaskType === "edit" ? -1 : DEFAULT_SEEDANCE_DURATION) }));
 
 // src/video-duration.ts
-var import_video_duration = __toESM(require_video_duration(), 1);
+var import_video_duration2 = __toESM(require_video_duration(), 1);
+var DURATION_TOOLS = [
+  "seedance_text2video",
+  "seedance_img2video",
+  "seedance_reference",
+  ...astraDurationTools,
+  "astra_genai_msr",
+  "astra_genai_reference",
+  "mlx_video_generate",
+  "ltx_video_generate",
+  "fasth3_omni_reference",
+  ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool) => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds),
+  "minimax_img2video",
+  "minimax_reference",
+  "heygen_img2video",
+  "heygen_reference"
+];
+function resolveVideoDuration(tool, input) {
+  if (input.requiredSeconds === void 0) return { args: input, timing: null };
+  if (!DURATION_TOOLS.includes(tool)) throw new Error("requiredSeconds is not supported for " + tool);
+  for (const key of ["duration", "durationSeconds", "numFrames", "frames", "autoDuration", "audioMaxDuration"]) {
+    if (input[key] !== void 0) throw new Error("requiredSeconds is mutually exclusive with " + key + "; supply the shot need or an exact legacy request, not both");
+  }
+  const timing2 = (0, import_video_duration2.minimumDuration)(input.requiredSeconds, videoDurationLimits(tool, input));
+  const { requiredSeconds: _required, ...args } = input;
+  if (timing2.numFrames !== void 0) args.numFrames = timing2.numFrames;
+  else args.durationSeconds = timing2.durationSeconds;
+  return { args, timing: timing2 };
+}
 
 // src/minimax-video.ts
 var MINIMAX_MODELS = {
@@ -59717,94 +59882,8 @@ var heygenReferenceSchema = external_exports.object({
   if (v.referenceImagePaths.length + v.referenceAudioPaths.length > 12) ctx.addIssue({ code: "custom", message: "At most 12 references" });
 });
 
-// src/video-duration.ts
-var H3_FRAMES2 = genai_scene_limits_default.h3Frames;
-var DURATION_TOOLS = [
-  "seedance_text2video",
-  "seedance_img2video",
-  "seedance_reference",
-  "astra_text2video",
-  "astra_img2video",
-  "astra_keyframe_video",
-  "astra_audio2video",
-  "astra_genai_msr",
-  "astra_genai_reference",
-  "mlx_video_generate",
-  "ltx_video_generate",
-  "fasth3_omni_reference",
-  ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool) => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds),
-  "minimax_img2video",
-  "minimax_reference",
-  "heygen_img2video",
-  "heygen_reference"
-];
-function videoDurationLimits(tool, input = {}) {
-  let limits;
-  if (tool.startsWith("seedance_")) {
-    const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;
-    const spec = SEEDANCE_MODEL_SPECS[model3];
-    if (!spec) throw new Error("Unknown Seedance model: " + String(model3));
-    limits = { min: spec.duration[0], max: spec.duration[1] };
-  } else if (["astra_genai_desktop_text2video", "astra_genai_desktop_img2video", "astra_genai_desktop_keyframes"].includes(tool)) {
-    limits = { seconds: DESKTOP_SECONDS };
-  } else if (tool === "ltx_api_audio2video") {
-    limits = { min: 2, max: ltxApiAudioMax(String(input.model), String(input.resolution ?? "1920x1080")) };
-  } else if (HOSTED_VIDEO_ROUTES[tool]?.seconds) {
-    limits = { seconds: HOSTED_VIDEO_ROUTES[tool].seconds(input) };
-  } else if (tool.startsWith("minimax_")) {
-    const spec = MINIMAX_MODELS[input.model ?? "MiniMax-H3"];
-    if (!spec) throw new Error("Unknown MiniMax model: " + String(input.model));
-    limits = { min: spec.minSeconds, max: MINIMAX_MAX_SECONDS };
-  } else if (tool.startsWith("heygen_")) {
-    limits = { ...HEYGEN_SECONDS };
-  } else if (tool === "astra_genai_msr") {
-    limits = { ...GENAI_MSR_FRAMES, frameRate: input.frameRate ?? GENAI_MSR_FRAMES.frameRate };
-  } else if (tool === "astra_genai_reference" || (tool === "astra_genai_text2video" || tool === "astra_genai_img2video") && input.model === "minimax-h3") {
-    if (input.fps !== void 0 && input.fps !== H3_FRAMES2.fps)
-      throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
-    limits = { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps };
-  } else if (tool === "astra_genai_scene") {
-    if (input.model === "minimax-h3" && input.fps !== void 0 && input.fps !== H3_FRAMES2.fps)
-      throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
-    const h3Extend = input.model === "minimax-h3" && Boolean(input.extendReceiptPath || input.extendGenerationId || input.h3Extend);
-    limits = input.model === "minimax-h3" ? h3Extend ? { min: H3_EXTEND_FRAMES.min, max: H3_EXTEND_FRAMES.max, step: H3_EXTEND_FRAMES.step, frameOffset: H3_EXTEND_FRAMES.offset, frameRate: H3_EXTEND_FRAMES.fps } : { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps } : { ...GENAI_MSR_FRAMES, frameRate: input.fps ?? GENAI_MSR_FRAMES.frameRate };
-  } else if (DURATION_TOOLS.includes(tool) && tool.startsWith("astra_")) {
-    const mode = tool === "astra_audio2video" ? "audio2video" : tool === "astra_keyframe_video" ? "keyframe" : input.tier === "guided" ? "guided" : input.tier === "fast" ? "guided_fast" : input.tier === "hq" ? "guided_hq" : "generate";
-    const frameRate = input.frameRate ?? 24;
-    if (typeof frameRate !== "number" || !Number.isFinite(frameRate) || frameRate < 1 || frameRate > 60)
-      throw new Error("frameRate must be finite in 1..60");
-    limits = { min: ASTRA_VIDEO_MIN_FRAMES, max: ASTRA_VIDEO_FRAME_LIMITS[mode], step: ASTRA_VIDEO_FRAME_STEP, frameRate };
-  } else {
-    const local3 = localVideoStrategy(tool);
-    if (!local3) return null;
-    limits = { ...local3.frames };
-    if (tool === "fasth3_omni_reference") {
-      const width = input.width ?? 768, height = input.height ?? 448;
-      if (typeof width !== "number" || typeof height !== "number" || width <= 0 || height <= 0)
-        throw new Error("Invalid FastH3 dimensions");
-      const offset = limits.frameOffset ?? 1;
-      limits.max = offset + limits.step * Math.floor((Math.min(limits.max, Math.floor(FASTH3_MAX_RGB_BYTES / (width * height * 3))) - offset) / limits.step);
-    }
-  }
-  if (limits.frameRate !== void 0 && (typeof limits.frameRate !== "number" || !Number.isFinite(limits.frameRate) || limits.frameRate < 1 || limits.frameRate > 60))
-    throw new Error("frameRate must be finite in 1..60");
-  return limits;
-}
-function resolveVideoDuration(tool, input) {
-  if (input.requiredSeconds === void 0) return { args: input, timing: null };
-  if (!DURATION_TOOLS.includes(tool)) throw new Error("requiredSeconds is not supported for " + tool);
-  for (const key of ["duration", "durationSeconds", "numFrames", "frames", "autoDuration", "audioMaxDuration"]) {
-    if (input[key] !== void 0) throw new Error("requiredSeconds is mutually exclusive with " + key + "; supply the shot need or an exact legacy request, not both");
-  }
-  const timing2 = (0, import_video_duration.minimumDuration)(input.requiredSeconds, videoDurationLimits(tool, input));
-  const { requiredSeconds: _required, ...args } = input;
-  if (timing2.numFrames !== void 0) args.numFrames = timing2.numFrames;
-  else args.durationSeconds = timing2.durationSeconds;
-  return { args, timing: timing2 };
-}
-
 // src/video-registry.ts
-var load11 = createRequire18(import.meta.url);
+var load14 = createRequire21(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -60158,35 +60237,35 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire19 } from "node:module";
+import { createRequire as createRequire22 } from "node:module";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var load12 = createRequire19(import.meta.url);
-var imageRouting = () => load12(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+var load15 = createRequire22(import.meta.url);
+var imageRouting = () => load15(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot2) {
   return imageRouting().imageReferences(shot2).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire20 } from "node:module";
+import { createRequire as createRequire23 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load13 = createRequire20(import.meta.url);
+var load16 = createRequire23(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
-  return load13("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
+  return load16("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load14 = createRequire21(import.meta.url);
+var load17 = createRequire24(import.meta.url);
 
 // src/h3-scene.ts
-var load15 = createRequire22(import.meta.url);
+var load18 = createRequire25(import.meta.url);
 
 // src/video-routing.ts
-import { createRequire as createRequire30 } from "node:module";
+import { createRequire as createRequire33 } from "node:module";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 
 // src/video-pricing.ts
@@ -60479,15 +60558,15 @@ var PRICE_FILE = fileURLToPath4(new URL("../../skills/autoproduce/references/pri
 
 // src/video-preview.ts
 import path13 from "node:path";
-import { createRequire as createRequire23 } from "node:module";
+import { createRequire as createRequire26 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
-var require2 = createRequire23(import.meta.url);
+var require2 = createRequire26(import.meta.url);
 var sharedPath = (rel) => fileURLToPath5(new URL(rel, import.meta.url));
-var load16 = (rel) => require2(sharedPath(rel));
+var load19 = (rel) => require2(sharedPath(rel));
 var STALE_RENDER_MS = 10 * 6e4;
 var SHA256_RE2 = /^[a-f0-9]{64}$/;
 var UUID_OR_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,79}$/;
-var localizationModule = () => load16("../../skills/storyboard/references/review-localization.js");
+var localizationModule = () => load19("../../skills/storyboard/references/review-localization.js");
 var canonicalSubtitleLanguage = (raw) => localizationModule().canonicalLanguageTag(raw);
 var videoPreviewSchema = external_exports.object({
   episode: external_exports.string().min(1).refine((p) => path13.isAbsolute(p), "episode must be an absolute directory path.").describe("Absolute episode directory containing storyboard/scenes.js."),
@@ -60504,12 +60583,12 @@ var videoPreviewSchema = external_exports.object({
 }).strict().refine((input) => !(input.sceneNo !== void 0 && input.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input) => !input.shotIds || new Set(input.shotIds).size === input.shotIds.length, "shotIds must not contain duplicates.").refine((input) => input.action !== "render" || Boolean(input.subtitleLanguage), "render requires subtitleLanguage (BCP-47 tag of the language the user is writing in, e.g. ko, en, vi, ja, zh-Hans).").refine((input) => input.action !== "approve" || Boolean(input.request), "approve requires request with the user\u2019s approval wording.").refine((input) => input.action !== "approve" || Boolean(input.reviewId || input.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input) => input.action !== "skip" || Boolean(input.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input) => input.unattended === void 0 || input.action === "skip", 'unattended is only valid with action:"skip".').refine((input) => input.reviewId === void 0 && input.previewSha256 === void 0 || input.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input) => input.fps === void 0 || input.action === "render", 'fps is only valid with action:"render".').refine((input) => input.subtitleLanguage === void 0 || input.action === "render" || input.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input) => input.includeGuideFrames === void 0 || input.action === "render" || input.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input) => input.request === void 0 || input.action === "approve" || input.action === "skip", 'request is only valid with action:"approve" or "skip".');
 
 // src/camera-guide.ts
-import { createRequire as createRequire24 } from "node:module";
-var load17 = createRequire24(import.meta.url);
+import { createRequire as createRequire27 } from "node:module";
+var load20 = createRequire27(import.meta.url);
 
 // src/transition-review.ts
 import * as nodeModule5 from "node:module";
-var load18 = nodeModule5.createRequire(import.meta.url);
+var load21 = nodeModule5.createRequire(import.meta.url);
 var text3 = external_exports.string().trim().min(1);
 var unitId = external_exports.string().regex(/\S/);
 var finding = external_exports.object({
@@ -60553,7 +60632,7 @@ import path14 from "node:path";
 import * as nodeModule6 from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
-var STAGES = [
+var STAGES2 = [
   "characters",
   "text_storyboard",
   "blender_composition",
@@ -60567,7 +60646,7 @@ var STAGES = [
   "video",
   "video_review"
 ];
-var stageSchema2 = external_exports.enum(STAGES);
+var stageSchema2 = external_exports.enum(STAGES2);
 var entrySchema = external_exports.object({ images: external_exports.array(external_exports.string().min(1)).optional(), id: external_exports.string().min(1), text: external_exports.string().min(1), image: external_exports.string().min(1).optional(), blend: external_exports.string().min(1).optional(), video: external_exports.string().min(1).optional() }).strict();
 var recordSchema = external_exports.object({ stage: stageSchema2, entries: external_exports.array(entrySchema), notApplicable: external_exports.string().optional(), hashes: external_exports.record(external_exports.string()).optional() }).passthrough();
 var evidenceText = external_exports.string().trim().min(1);
@@ -60770,8 +60849,8 @@ function readState(episode) {
     hash: source2 === null ? null : createHash10("sha256").update(source2).digest("hex")
   };
 }
-var load19 = nodeModule6.createRequire(import.meta.url);
-var shared = (relative3) => load19(fileURLToPath6(new URL(relative3, import.meta.url)));
+var load22 = nodeModule6.createRequire(import.meta.url);
+var shared = (relative3) => load22(fileURLToPath6(new URL(relative3, import.meta.url)));
 function authoringStatus(episode, state2, board) {
   const { tab, stage: stage2, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared("../../skills/_shared/episode-authoring/index.js").episodeAuthoring(path14.join(episode, "storyboard"), board, state2.authoring);
   const cutRead = state2.authoring ? state2.authoring.storyboardRead : state2.legacyCutRead;
@@ -60803,17 +60882,17 @@ function authoringGuard(episode, board) {
 }
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire27 } from "node:module";
-var load20 = createRequire27(import.meta.url);
+import { createRequire as createRequire30 } from "node:module";
+var load23 = createRequire30(import.meta.url);
 
 // src/flow-inputs.ts
-import { createRequire as createRequire28 } from "node:module";
-var load21 = createRequire28(import.meta.url);
+import { createRequire as createRequire31 } from "node:module";
+var load24 = createRequire31(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/action-rehearsal.ts
-import { createRequire as createRequire29 } from "node:module";
-var load22 = createRequire29(import.meta.url);
+import { createRequire as createRequire32 } from "node:module";
+var load25 = createRequire32(import.meta.url);
 var word = external_exports.string().trim().min(1).max(100);
 var prose = external_exports.string().trim().min(1).max(480);
 var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -60858,26 +60937,11 @@ var rehearsalSchema = external_exports.object({
 }).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
 
 // src/video-routing.ts
-var load23 = createRequire30(import.meta.url);
+var load26 = createRequire33(import.meta.url);
 var shared2 = fileURLToPath7(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath7(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath7(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
 var partsPath = fileURLToPath7(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
-function selectedVideoTool(selection, operation = selection.operation) {
-  if (operation === "image" && selection.engine === "mlx" && selection.model && localVideoStrategy("ltx_video_generate")?.acceptsModel(selection.model))
-    return "ltx_video_generate";
-  if (selection.engine === "astra-genai") {
-    if (operation === "scene") return "astra_genai_scene";
-    if (operation === "text") return "astra_genai_text2video";
-    if (operation === "image") return "astra_genai_img2video";
-    if (operation === "audio") return selection.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
-    if (operation === "reference") {
-      return selection.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
-    }
-    return void 0;
-  }
-  return Object.entries(VIDEO_ADAPTERS).find(([name2, a]) => a.engine === selection.engine && a.operation === operation && (a.engine !== "mlx" || !selection.model || localVideoStrategy(name2)?.acceptsModel(selection.model)))?.[0];
-}
 var idSchema = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var videoPlanSchema = external_exports.object({
   episode: external_exports.string().min(1),
@@ -60899,7 +60963,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load23("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load26("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -60934,24 +60998,6 @@ var actionReviewSchema = external_exports.object({
   camera: observation2,
   sound: observation2
 }).strict();
-
-// src/shot-readiness.ts
-var load24 = createRequire31(import.meta.url);
-var REPAIRS = {
-  story: 'Finish the story and complete it with production_workflow authoringStage:"story" and an independent decisionRead.',
-  outline: "Correct the named field with story_sequence, story_scene, story_shot or shot_characters.",
-  direction: "Direct the shot with storyboard_shot, or shot_icons for its camera move.",
-  timing: "Set the duration or the edit with storyboard_apply shotPatches.",
-  performance: "Compare storyboard_read scenarioContinuity with the board, then correct the event, line or shot where they part.",
-  staging: 'Bind the staging, then render still sheets with location_manage action:"animatic", clips:"none" and the shotId or sceneNo.',
-  assets: "Register the sheet or link it to the shot with storyboard_apply.",
-  wording: "Reword the named board field so it agrees with the planned camera move.",
-  pictures: "Restore the pinned file. Otherwise draw this slot again from the current guide under the existing authorization.",
-  camera: 'Correct the named direction, then run scene_camera_review action:"prepare".',
-  handoff: "Give an independent reader the current revision. A shot exception covers one changed shot and both of its joins.",
-  request: "Read the refusal of the actual call. It lists what that request still needs."
-};
-var STAGES2 = Object.keys(REPAIRS);
 
 // src/gemini-image.ts
 var GEMINI_IMAGE_MODELS = [
@@ -61277,9 +61323,9 @@ var policySchema2 = external_exports.object({
 }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire32 } from "node:module";
+import { createRequire as createRequire34 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
-var load25 = createRequire32(import.meta.url);
+var load27 = createRequire34(import.meta.url);
 var selectionHelper = fileURLToPath8(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -62582,8 +62628,8 @@ import * as nodeModule8 from "node:module";
 import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/tts-models.ts
-import { createRequire as createRequire34 } from "node:module";
-var shared3 = () => createRequire34(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire36 } from "node:module";
+var shared3 = () => createRequire36(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared3().resolveTtsModel(provider, model3);
 }

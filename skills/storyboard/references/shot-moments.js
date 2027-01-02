@@ -396,6 +396,55 @@ function attentionIssues(scene, card, language, time = timing(card,scene,languag
 const VISUAL_CUT_CONSTRAINT = /\b(?:hid(?:e|es|den|ing)|conceal\w*|occlud\w*|obstruct\w*|block(?:s|ed|ing)|out of (?:sight|view|frame)|off[- ]?(?:screen|axis)|cannot (?:see|read|show|hold)|can't (?:see|read|show)|illegible|unreadable|too (?:small|far|wide|distant)|fine print|small (?:text|print|date|number|detail|lettering)|read(?:able)? (?:date|text|number|clasp|inscription|mark|screen|note)|engrav\w*|clasp|withhold\w*|without revealing|before revealing|spoil\w*|unseen by|behind (?:him|her|them|the)|back turned|opposite (?:side|angle|direction)|reverse (?:view|angle) reveals|cannot be (?:seen|read|shown)|upstag\w*|(?:face|expression|reaction|change)\b[^.;]{0,40}\b(?:smaller than|los(?:es?|ing) to)|smaller than[^.;]{0,30}\b(?:face|figure|action)|(?:is|are|as|stays?|remains?|makes?|leaves?)\b[^.;]{0,20}\b(?:small|tiny)(?: [\w-]+)? (?:face|figure)|(?<!no )(?:larger|bigger|louder|competing)\b[^.;]{0,40}\b(?:wins?|takes?|dominates?))\b|(?:얼굴|인물|사람|동작|변화)[^.]{0,12}(?:더\s*커서|밀리|밀린|밀려|묻히|묻힌|묻혀|보다\s*작)|가려|가리|보이지\s*않|안\s*보이|숨기|숨겨|읽을\s*수\s*없|읽히지\s*않|글씨|글자|작아|판독|식별|각인|잠금장치|시선\s*밖|프레임\s*밖|화면\s*밖|등\s*뒤|반대편|먼저\s*노출|스포일러|몰래/iu;
 const hasVisualCutConstraint = words => text(words) && VISUAL_CUT_CONSTRAINT.test(words);
 
+// Deletion review uses the older, broader predicate above. A join needs an
+// affirmative loss. A staging instruction alone cannot establish that loss.
+function joinLoss(words, subjectLoss) {
+  return text(words) && words.split(/[.!?;\n]|\bbut\b/i).some(clause => {
+    if (/\b(?:nothing|neither|never|no|not)\b|(?<!ca)n['’]t\b|(?:가리|가려지|묻히|밀리)지\s*않/iu.test(clause)) return false;
+    // "Blocking her eyes" names a loss. Only strip generic staging terms
+    // when the caller has no specific object to check.
+    if (subjectLoss) return subjectLoss.test(clause);
+    return hasVisualCutConstraint(clause.replace(/\b(?:blocking|behind the)\b|가리[키킨켜켰킬킵]/giu,' ')) ||
+      coveredFace.test(clause) ||
+      /(?:눈빛|시선|미소|표정|얼굴|변화).{0,80}(?:묻히|묻힌|묻혀|놓친|놓치)/u.test(clause);
+  });
+}
+
+const requiredView = m => !!(m?.requiresRead || m?.pictureNeed === 'required' && m.readWindow);
+const facialRead = /(?:눈빛|눈물|시선|미소|표정|얼굴|\b(?:face|eyes?|gaze|smile\w*|expression|flinch\w*|tears?)\b)/iu;
+// The ordinary cut reason is weaker evidence than keepCutReason. Require
+// the loss to affect the face itself, not a ring held below a visible face.
+const hidesView = /\b(?:hid(?:e|es|den|ing)?|(?:block|conceal|obstruct)(?:s|ed|ing)?|(?:occlud|upstag)(?:e|es|ed|ing)|(?:cannot|can['’]t) (?:see|show|read))/iu;
+const hiddenView = /(?:hidden|blocked|concealed|occluded|obstructed|upstaged)\b/iu;
+const viewState = /(?:(?:is|are|was|were)(?: being)?|would be|(?:has|have|had|would have) been|stays?|remains?|gets?)\s+/iu;
+const coveredFace = /(?:눈빛|눈물|시선|미소|표정|얼굴)(?:이|가|을|를|은|는)?\s*(?:\S+에\s*)?(?:가[려렸린릴림립]|가리(?![키킨켜켰킬킵])|묻히|묻혀|묻힌|밀리|밀린|보이지 않|안 보이)/u;
+const facialLoss = new RegExp([
+  hidesView.source + String.raw`\s+(?:(?:his|her|their|the|a|an|[\p{L}-]+['’]s|changing|startled|hopeful|embarrassed)\s+){0,3}` + facialRead.source,
+  facialRead.source + /\s+/.source + viewState.source + hiddenView.source,
+  // Allow "face blocked by his hand" while excluding "face blocked the ring".
+  facialRead.source + /,?\s+/.source + hiddenView.source + /(?=\s*(?:$|,)|\s+(?:by|behind|from|in|at|when|while|as|during)\b)/.source,
+  facialRead.source + /\s+/.source + '(?:' + viewState.source + ')?' +
+    /(?:out of (?:view|frame|sight)|too (?:small|far|distant)|smaller than|loses? to|cannot be (?:seen|read|shown))\b/.source,
+  coveredFace.source,
+].join('|'),'iu');
+function visualBoundary(card) {
+  const role = card?.shot?.cutRole ?? card?.cutRole ?? card?.role;
+  const reason = card?.boundaryBefore?.reason ?? card?.reason;
+  const loss = joinLoss(card?.boundaryBefore?.keepCutReason ?? card?.keepCutReason);
+  const first = card?.moments?.[0];
+  const listener = (first ? requiredView(first) && facialRead.test([first.visible,first.actionCue?.response].join(' '))
+    : requiredView(card) && (role === 'reaction' || facialRead.test([card.visible,card.summary,card.actionCue?.response].join(' ')))) &&
+    joinLoss(reason, facialLoss);
+  const isolated = (role === 'insert' || role === 'detail') &&
+    (loss || requiredView(card) || !!card.moments?.some(requiredView) ||
+      [reason,card.shot?.why,card.shot?.info].some(words=>joinLoss(words)));
+  return {entrance:loss || listener || isolated, isolated};
+}
+
+function protectsVisualJoin(left, right) {
+  return visualBoundary(left).isolated || visualBoundary(right).entrance;
+}
+
 function cardIssues(scene, card, language, first, timings) {
   const issues = [];
   const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
@@ -535,22 +584,68 @@ function joinLimit(pair,timings=[]) {
   return Math.min(LIMIT,...rows.map(t=>t.maxSeconds).filter(n=>Number.isFinite(n) && n>0));
 }
 
+// Keep this input separate from single-shot timings. Only the current
+// multi-shot candidate may use a combined operation and its voice policy.
+function joinAssessment(cards,timings=[],context) {
+  if (cards.length<2 || new Set(cards).size!==cards.length)
+    return {limit:joinLimit(cards,timings),provisional:false};
+  const separate = {limit:0,provisional:false};
+  if (cards.some(supplied)) return separate;
+  const sameScene=cards.every(c=>c.scene===cards[0].scene);
+  const exact=sameScene ? context?.resolveJoin?.(cards) : undefined;
+  if (exact?.status==='incompatible') return separate;
+  const bound=exact?.shotIds?.length===cards.length && cards.every((c,i)=>c.id && c.id===exact.shotIds[i]);
+  const verified=bound && exact.status==='verified' && text(exact.tool) && text(exact.operation) &&
+    Number.isFinite(exact.fps) && exact.fps>0 && Number.isFinite(exact.maxSeconds) && exact.maxSeconds>0;
+  const matches=cards.map(c=>exact?.stale ? [] : context?.rowsFor?.(c) ??
+    (context?.rows ?? timings).filter(t=>c.scene===t.sceneNo && (!t.shotIds?.length || c.id && t.shotIds.includes(c.id))));
+  const rows=[...new Set(matches.flat())];
+  if (['engine','model','resolution','operation','fps'].some(key=>new Set(rows.map(r=>r[key]).filter(Boolean)).size>1))
+    return separate;
+  const tools=new Set(rows.map(r=>r.tool).filter(Boolean));
+  const changedTool=tools.size>1 || verified && tools.size && !tools.has(exact.tool);
+  if (changedTool && !verified) return separate;
+  const validCap=n=>Number.isFinite(n) && n>0;
+  // An exact same-scene projection already includes its outgoing handle.
+  // Across scenes carry the final take's handle once, never the earlier ones.
+  const closingCaps=matches.at(-1).map(r=>r.joinMaxSeconds).filter(n=>Number.isFinite(n) && n>=0);
+  const limit=Math.min(LIMIT,...(verified ? [exact.maxSeconds] : [...rows.map(r=>r.maxSeconds).filter(validCap),...closingCaps]));
+  const lines=cards.map(c=>(c.narration ?? []).filter(l=>text(l?.tts)));
+  if (!lines.some(group=>group.length)) return {limit,provisional:false};
+  const usable=matches.every(list=>list.length && list.every(t=>validCap(t.maxSeconds) &&
+    !['limits_unknown','not_verified','mixed_media'].includes(t.status)));
+  const policies=rows.map(r=>r.joinVoice);
+  const agreed=matches.every(list=>list.length) && policies.every(p=>p && p.mode===policies[0].mode && p.limit===policies[0].limit);
+  const policy=bound && exact.joinVoice || (!changedTool && agreed && policies[0]);
+  const known=policy && (policy.mode==='external' ? policy.limit===0 :
+    ['physical','native_all'].includes(policy.mode) && Number.isInteger(policy.limit) && policy.limit>0);
+  const uncertain=lines.flat().some(l=>!text(l.speaker) || !['on_screen','off_screen','voiceover'].includes(l.delivery));
+  const counts=l=>text(l.speaker) && (policy?.mode!=='physical' || ['on_screen','off_screen'].includes(l.delivery));
+  const speakers=lines.map(group=>new Set(group.filter(counts).map(l=>l.speaker)));
+  const total=new Set(speakers.flatMap(group=>[...group])).size;
+  if (known && policy.mode!=='external' && total>policy.limit) return separate;
+  const pressure=!speakers.some(group=>group.size===total);
+  const provisional=uncertain || !verified && (!usable || !!exact) || (!known && pressure);
+  return {limit,provisional};
+}
+
 // Rehearse the performance before accepting the durations of the separate calls.
 // Require consolidation for a shared camera. Different pictures with a shared
 // presenter only warrant a review. Never shorten a take or change the generation clock.
-function reviewCameraRuns(scene, cards, language, timings) {
+function reviewCameraRuns(scene, cards, language, timings,joinContext) {
   const findings = [];
   let run = [], seconds = 0, continuous = true;
   function flush() {
     if (run.length > 1) {
-      const limit = joinLimit(run,timings);
+      const {limit,provisional} = joinAssessment(run,timings,joinContext);
+      if (provisional) joinContext?.unverified?.(run);
       const ids = run.map(s => s.id);
       const code = continuous ? 'shot_merge_candidate' : 'shot_run_review';
       const instruction = continuous
         ? 'Use one shot, one opening and ordered reference images in one prompt. If a longer hold is essential, document it in keepCutReason.'
         : 'Rehearse one continuous presentation with ordered picture guides. Check framing, holds and the final reaction.';
       const mergePlan = continuous ? {
-        sourceShotIds:ids, estimatedSeconds:Number(seconds.toFixed(3)), maxSeconds:limit,
+        sourceShotIds:ids, ...(provisional && {provisional:true}), estimatedSeconds:Number(seconds.toFixed(3)), maxSeconds:limit,
         pictures:run.flatMap(s => (s.moments ?? []).filter(m => wanted(m)).map(m => ({
           shotId:s.id, momentId:m.id, beatKey:m.beatKey,
           role:s === run[0] && m.pictureNeed === 'opening' ? 'opening' : 'guide'
@@ -582,9 +677,9 @@ function reviewCameraRuns(scene, cards, language, timings) {
   function compatible(left,right) {
     const boundary = right?.card.boundaryBefore;
     return left && right && ['setup_cut','duration_cut'].includes(boundary?.kind) &&
-      !text(boundary.keepCutReason) && left.card.scene === right.card.scene &&
+      !text(boundary.keepCutReason) && !protectsVisualJoin(left.card,right.card) && left.card.scene === right.card.scene &&
       !(left.card.sequence && right.card.sequence && left.card.sequence !== right.card.sequence) &&
-      left.seconds + right.seconds <= joinLimit([left.card,right.card],timings) + 1e-9;
+      left.seconds + right.seconds <= joinAssessment([left.card,right.card],timings,joinContext).limit + 1e-9;
   }
   // Reserve same-camera joins before considering a presenter over cutaways.
   // Otherwise a preceding cutaway can swallow the first half of a required join.
@@ -598,7 +693,7 @@ function reviewCameraRuns(scene, cards, language, timings) {
       const shared = !fixed[i-1] && !fixed[i+1] && voice && presenter(prev) === voice &&
         [prev,card].some(s => s.narration.some(l => l.delivery !== 'on_screen'));
       if (!compatible(rows[i-1],row) || (!fixed[i] && !shared) ||
-          seconds + row.seconds > joinLimit([...run,card],timings) + 1e-9) flush();
+          seconds + row.seconds > joinAssessment([...run,card],timings,joinContext).limit + 1e-9) flush();
       else continuous = fixed[i];
     }
     run.push(card);
@@ -609,20 +704,21 @@ function reviewCameraRuns(scene, cards, language, timings) {
 }
 
 /** Read the stored scene, before the adapter detaches the other shots. */
-function sceneIssues(scene, cards, language, complete = false, timings) {
+function sceneIssues(scene, cards, language, complete = false, timings, joinContext) {
   const found = [], seen = new Set(), sources = new Set();
   const plan = scene?.pictureBeats ?? [], order = new Map(plan.map((b,i) => [b.key,i]));
   let last = -1, previous;
   if (scene?.render?.mode && scene.render.mode !== 'generated_video') return found;
-  const runs = reviewCameraRuns(scene,cards,language,timings);
+  const runs = reviewCameraRuns(scene,cards,language,timings,joinContext);
   // Do not turn a presenter review into a blocking merge merely because
   // two different cameras share a room and both calls happen to be short.
-  const covered = new Set(runs.flatMap(r => r.ids.slice(1)));
+  const covered = new Set(runs.flatMap(r => r.mergePlan ? r.ids : r.ids.slice(1)));
   const generatedCards = [];
   let fragRun = [], fragSeconds = 0;
   function flushFragmented() {
     if (fragRun.length >= 3) {
-      const ceiling = joinLimit(fragRun, timings) || LIMIT;
+      const {limit:ceiling,provisional} = joinAssessment(fragRun,timings,joinContext);
+      if (provisional) joinContext?.unverified?.(fragRun);
       const ids = fragRun.map(s => s.id ?? 'new shot');
       found.push({level:'warn',code:'fragmented_exchange_review',where:ids[0],ids,
         what:'fragmented_exchange_review: ' + ids.join(' → ') + ' splits one continuous place into ' +
@@ -650,11 +746,10 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
     if (!scene?.videoDirection?.stagedAction && !supplied(card)) {
       const cardTime = reviewTiming(card,scene,language).seconds;
       const prevTime = previous && !supplied(previous) ? reviewTiming(previous,scene,language).seconds : null;
-      const ceiling = previous ? joinLimit([previous,card],timings) : LIMIT;
-      const justifiedCut = cut === 'time_cut' || hasVisualCutConstraint(card.boundaryBefore?.keepCutReason) ||
-        (card.shot?.cutRole === 'insert' && (card.moments?.some(m => m?.requiresRead) ||
-          hasVisualCutConstraint([card.boundaryBefore?.reason, card.shot?.why, card.shot?.info].filter(Boolean).join(' '))));
-      if (previous && samePlace && !justifiedCut && cardTime && prevTime && prevTime + cardTime <= ceiling + 1e-9) {
+      const joined = previous && samePlace && cut !== 'time_cut' && !protectsVisualJoin(previous,card) && cardTime && prevTime;
+      if (joined && prevTime + cardTime <= joinAssessment([previous,card],timings,joinContext).limit + 1e-9) {
+        if (fragRun.length && fragSeconds+cardTime > joinAssessment([...fragRun,card],timings,joinContext).limit+1e-9)
+          flushFragmented();
         if (!fragRun.length) { fragRun.push(previous); fragSeconds = prevTime; }
         fragRun.push(card);
         fragSeconds += cardTime;
@@ -665,7 +760,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
     } else {
       flushFragmented();
     }
-    if (previous && !covered.has(card.id) && !supplied(previous) && !supplied(card) &&
+    if (previous && !covered.has(previous.id) && !covered.has(card.id) && !protectsVisualJoin(previous,card) && !supplied(previous) && !supplied(card) &&
         !text(card.boundaryBefore?.keepCutReason) && (cut === 'duration_cut' || cut === 'setup_cut' &&
           (sameCamera(previous,card,scene) || (samePlace && !scene?.videoDirection?.stagedAction)))) {
       const left = reviewTiming(previous,scene,language), right = reviewTiming(card,scene,language);
@@ -677,9 +772,13 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
           what:'shot_time_unknown: time ' + missing.id + ' before deciding whether to split it from ' + known.id + '.'});
       }
       // Compare the unrounded durations. Only a complete request is rounded to frames.
-      const ceiling = joinLimit([previous,card],timings);
-      if (left.seconds && right.seconds && left.seconds + right.seconds <= ceiling + 1e-9)
+      const {limit:ceiling,provisional} = joinAssessment([previous,card],timings,joinContext);
+      if (left.seconds && right.seconds && left.seconds + right.seconds <= ceiling + 1e-9) {
+        if (provisional) joinContext?.unverified?.([previous,card]);
+        covered.add(previous.id);
+        covered.add(card.id);
         issue('shot_merge_candidate','stage the exchange from ' + previous.id + ' in one shot and one prompt within ' + ceiling + ' seconds. For a necessary cut give boundaryBefore.keepCutReason or mark the actual editorial or time cut.');
+      }
     }
     for (const key of keys(card)) {
       const at = order.get(key);
@@ -719,7 +818,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
   return found;
 }
 
-const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments, hasVisualCutConstraint,
+const api = {LIMIT, cuts, needs, supplied, joinLimit, joinAssessment, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments, hasVisualCutConstraint, visualBoundary, protectsVisualJoin,
   timing, reviewTiming, timingEvidence, samplePositions, guides, phases, resolveActionGuides, requiredGuideIndices, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;

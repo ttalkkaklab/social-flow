@@ -1,3 +1,4 @@
+import { joinReview } from './timing-check.js';
 import { requiredRead } from './frame-evidence.js';
 import { actionSlice } from './action-spec.js';
 import { cropScale, isComposition } from './shot-size.js';
@@ -435,8 +436,8 @@ export function checkSourceCoverage(beats, ctx) {
             ctx.addIssue({ code: 'custom', message: 'Missing final words of locked sentence ' + id });
 }
 const storedSources = z.array(z.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
-function runIssues(scene, cards, story, timings) {
-    const issues = shotComposition().sceneIssues(scene, cards, story?.language, true, timings);
+function runIssues(scene, cards, story, timings, joinContext) {
+    const issues = shotComposition().sceneIssues(scene, cards, story?.language, true, timings, joinContext);
     const exchanges = reference('../../skills/storyboard/references/action-exchanges.js');
     const issue = exchanges.sceneIssue(scene, cards, story);
     if (issue)
@@ -576,7 +577,7 @@ export function requiredFrameIssue(board, scene, card) {
     const guide = resolveSequenceDirecting(ctx).shots[ctx.shots[0].shotId];
     return guide.findings.find(f => f.code === 'moment_coverage_conflict' && f.level === 'bad');
 }
-export function checkShotRun(board, sceneNo, shotId, timings, historicalFlow = false) {
+export function checkShotRun(board, sceneNo, shotId, timings, historicalFlow = false, joinContext) {
     const load = nodeModule.createRequire(import.meta.url);
     load('../../skills/storyboard/references/shot-video.js').assertVersion(board);
     if (!shotComposition().composed(board))
@@ -587,9 +588,9 @@ export function checkShotRun(board, sceneNo, shotId, timings, historicalFlow = f
     const cards = (board.SCENES ?? []).filter(c => c.scene === sceneNo);
     if (shotId && !cards.some(card => card.id === shotId))
         throw new Error('scene_shot_required: choose a shot in scene ' + sceneNo);
-    const issues = runIssues(scene, cards, board.STORY, timings);
+    const issues = runIssues(scene, cards, board.STORY, timings, joinContext);
     const contract = load('../../skills/storyboard/references/structure-contract.js');
-    issues.push(...contract.continuityReviews(board, sceneNo, timings));
+    issues.push(...contract.continuityReviews(board, sceneNo, timings, joinContext));
     const blocking = issues.find(row => row.level === 'bad' || row.code === 'shot_time_unknown' && (!shotId || row.where === shotId));
     if (blocking)
         throw new Error(blocking.what);
@@ -619,15 +620,17 @@ export function withMomentGuides(card) {
     }
     return { ...card, visual };
 }
-export function compositionPreview(board, boardSha256, sceneNo, draft, timings, directory) {
+export function compositionPreview(board, boardSha256, sceneNo, draft, timings, directory, context) {
     const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);
     if (!scene)
         throw new Error('moment_missing: unknown scene ' + sceneNo);
     const language = board.STORY?.language;
     const stored = (board.SCENES ?? []).filter(c => c.scene === sceneNo && !['outro', 'broll'].includes(c.type));
-    const cards = draft?.map(withMomentGuides) ?? stored;
+    // The episode caller has already built guide frames on the timing board.
+    const cards = (context ? draft : draft?.map(withMomentGuides)) ?? stored;
+    const { joinContext, notice } = joinReview(context, timings);
     const current = shotComposition().composed(board);
-    const issues = current || draft ? runIssues(scene, cards, board.STORY, timings) : [];
+    const issues = current || draft ? runIssues(scene, cards, board.STORY, timings, joinContext) : [];
     const contract = reference('../../skills/storyboard/references/structure-contract.js');
     const video = reference('../../skills/storyboard/references/shot-video.js');
     video.assertVersion(board);
@@ -683,7 +686,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
             issues.push({ level: finding.level, code: finding.code, where, what: finding.message });
         }
         const reviewed = draft ? { ...board, SCENES: (board.SCENES ?? []).filter(s => s.scene !== sceneNo).concat(cards) } : board;
-        issues.push(...contract.continuityReviews(reviewed, sceneNo, timings));
+        issues.push(...contract.continuityReviews(reviewed, sceneNo, timings, joinContext));
     }
     const findings = issues.map(row => ({ code: row.code, level: row.level, message: row.what,
         ...(row.mergePlan && { mergePlan: row.mergePlan }),
@@ -747,6 +750,10 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
             findings.push({ code: 'route_limit_unverified', level: 'warn', scope: 'scene', shotId: 'scene ' + sceneNo, momentId: undefined,
                 message: 'route_limit_unverified: video route ceiling is unverified for scene ' + sceneNo + '. Check project_manage status or video_catalog before finalizing cuts instead of assuming an average or default duration.' });
         }
+    }
+    if (!findings.some(f => f.code === 'route_limit_unverified')) {
+        for (const row of notice('scene ' + sceneNo))
+            findings.push({ code: row.code, level: row.level, message: row.what, scope: 'scene', shotId: row.where, momentId: undefined });
     }
     const status = findings.some(f => f.level === 'bad') ? 'blocked' : !current || !groups.length ||
         findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';

@@ -1151,30 +1151,41 @@
 
   // Shot boards can arrive without a story-first marker or location sheets.
   // Never assume an unknown location is continuous, or force a reverse angle to merge.
-  function continuityReviews(win, sceneNo, sceneTimings) {
+  function continuityReviews(win, sceneNo, sceneTimings, joinContext) {
     if (!shotVideo().moments.composed(win)) return [];
     const cards = win.SCENES || [];
     const scenes = new Map((win.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
+    const reserved = new Set();
     return sceneBoundaries(win,sceneTimings).flatMap(join => {
       const {left,right,exitTransition,sameTime,samePlace,timeContinues} = join;
-      if (sceneNo != null && left.no !== sceneNo && right.no !== sceneNo) return [];
+      const inScope = sceneNo == null || left.no === sceneNo || right.no === sceneNo;
+      const merge = join.reviewCandidate && left.shotIds.length === 1 && right.shotIds.length === 1;
+      if (!inScope && !merge) return [];
       if (join.reason || left.locationConflict || right.locationConflict || samePlace === false ||
           sameTime === false && !timeContinues || exitTransition.transition !== 'cut') return [];
       const pair = [cards[left.lastShot],cards[right.firstShot]];
       if (!pair.every(s=>s?.moments?.length && shotVideo().isGeneratedShot(scenes.get(s.scene),s) &&
           !shotVideo().moments.supplied(s))) return [];
       const boundary = pair[1].boundaryBefore;
-      if (boundary?.kind === 'time_cut' || text(boundary?.keepCutReason)) return [];
+      if (boundary?.kind === 'time_cut' || text(boundary?.keepCutReason) || shotVideo().moments.protectsVisualJoin(...pair)) return [];
       const known = join.reviewCandidate;
       if (!known && (left.shotIds.length !== 1 || right.shotIds.length !== 1)) return [];
       const sameState = (pair[0].shot?.location?.endStateId ?? pair[0].shot?.location?.stateId);
       if (sameState && pair[1].shot?.location?.stateId && sameState !== pair[1].shot.location.stateId) return [];
       const lengths = pair.map(s=>shotVideo().moments.reviewTiming(s,scenes.get(s.scene),win.STORY?.language).seconds);
-      if (!lengths.every(n=>n>0)) return [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
+      if (!lengths.every(n=>n>0)) return !inScope ? [] : [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
         what:'shot_continuity_review: rehearse ' + pair.map(s=>s.id).join(' and ') + ' before deciding on a cut.'}];
       const combinedSeconds = Number((lengths[0]+lengths[1]).toFixed(9));
-      if (combinedSeconds > shotVideo().moments.joinLimit(pair,sceneTimings)) return [];
-      const merge = known && left.shotIds.length === 1 && right.shotIds.length === 1;
+      const assessment=shotVideo().moments.joinAssessment(pair,sceneTimings,joinContext);
+      if (lengths[0]+lengths[1] > assessment.limit+1e-9) return [];
+      // Reserve before filtering to a scene. A scoped read of C must not
+      // propose B + C after the complete read has already demanded A + B.
+      if (merge) {
+        if (pair.some(card=>reserved.has(card))) return [];
+        pair.forEach(card=>reserved.add(card));
+      }
+      if (!inScope) return [];
+      if (assessment.provisional) joinContext?.unverified?.(pair);
       if (merge) return [{level:'bad',code:'shot_merge_candidate',where:'scene ' + right.no,
         what:'shot_merge_candidate: ' + pair.map(s=>s.id).join(' → ') + ' (' + combinedSeconds +
           's). Stage this exchange in one shot with one prompt. To retain the cut give boundaryBefore.keepCutReason on the incoming card.'}];
@@ -1185,11 +1196,11 @@
     });
   }
 
-  function sceneBoundaryFindings(win, sceneTimings) {
-    if (win.STORY?.authoring !== 'story-first') return continuityReviews(win,undefined,sceneTimings);
+  function sceneBoundaryFindings(win, sceneTimings, joinContext) {
+    if (win.STORY?.authoring !== 'story-first') return continuityReviews(win,undefined,sceneTimings,joinContext);
     // A merged scene is generated in parts under one call's ceiling. On a shot-video board every shot stays its own call.
     const shotCalls = shotVideo().isShotVideo(win);
-    const reviews = continuityReviews(win,undefined,sceneTimings);
+    const reviews = continuityReviews(win,undefined,sceneTimings,joinContext);
     return reviews.concat(sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate &&
       !reviews.some(f=>f.where === 'scene ' + join.right.no)).map(join => ({
       level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, ...(shotCalls ? {} : {maxSeconds: join.maxSeconds}),
@@ -1389,7 +1400,7 @@
       if (st.sequences.length >= 2 && text(cq) && !st.sequences.some(q => text(q.question) && overlap(q.question, cq) >= 0.3))
         warn('structure', `COMPREHENSION.question "${String(cq).trim()}" is held by no sequence — on a long-form board one sequence's question is the episode's, the others are its branches (rule 8)`);
     }
-    out.push(...sceneBoundaryFindings(win, opts?.sceneTimings));
+    out.push(...sceneBoundaryFindings(win, opts?.sceneTimings, opts?.joinContext));
     order.forEach((no, i) => {
       if (win.STORY?.authoring === 'story-first') return;
       const prev = i ? byNo.get(order[i - 1]) : null, cur = byNo.get(no);
@@ -2287,12 +2298,12 @@
     return {locationId, findings};
   }
 
-  function executionCheck(win, draftingCamera = false, sceneTimings) {
+  function executionCheck(win, draftingCamera = false, sceneTimings, joinContext) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
     if (shotVideo()?.moments?.composed(win)) for (const scene of win.STRUCTURE?.scenes ?? [])
-      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no && !(draftingCamera && s.shot?.intentKey && !s.shot.directedFor && !s.moments && !s.boundaryBefore)), win.STORY.language,false,sceneTimings));
+      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no && !(draftingCamera && s.shot?.intentKey && !s.shot.directedFor && !s.moments && !s.boundaryBefore)), win.STORY.language,false,sceneTimings,joinContext));
     if (!shots.length) bad('board', 'the board has no shots');
     shots.forEach((s, i) => {
       if (s?.transitionCue) {
@@ -2531,7 +2542,7 @@
     return Object.keys(now).filter(k => JSON.stringify(now[k]) !== JSON.stringify(basis[k]));
   }
   function guidedCheck(win, opts) {
-    const blockers = executionCheck(win,false,opts?.sceneTimings);
+    const blockers = executionCheck(win,false,opts?.sceneTimings,opts?.joinContext);
     if (blockers.length) return blockers;
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }

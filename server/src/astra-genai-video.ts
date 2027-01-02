@@ -161,10 +161,7 @@ function h3AudioSourceUri(uri?: string, file?: string, label = 'audio'): string 
   return genaiAudioUri(uri, undefined);
 }
 
-/** Preserve selected geometry; the live gateway validates its current backend's supported sizes. */
-export function genaiV2Resolution(saved: string): string {
-  return saved;
-}
+export { genaiV2Resolution } from './genai-frames.js';
 const localResolution = z.string().regex(/^[1-9]\d*x[1-9]\d*$/).refine(isValidLtxResolution,
   'Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels');
 /** MSR's guidance knobs: the only way distilled sampling gets a negative pass. */

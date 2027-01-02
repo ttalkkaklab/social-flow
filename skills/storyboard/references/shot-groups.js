@@ -125,4 +125,31 @@ function view(board, no, key, record) {
     SCENES:calls[0].SCENES.map(c => selected.get(c.id) ?? c)};
 }
 
-module.exports = {readGroups, units, boundary, creativeShot, view};
+// The timing reader already has each take's projected owner from shotCallView
+// or view above. Reuse its cropped cast and endpoints without approving a group.
+function candidateView(scene, takes) {
+  const cards = takes.flatMap(t => t.cards);
+  const first = takes[0].owner, last = takes.at(-1).owner;
+  const spoken = new Set(cards.flatMap(orderedSpeech).filter(l => l.tts?.trim()).map(l => l.speaker));
+  const visible = new Set(cards.flatMap(c => [...video.castIds(c.visual?.character ?? c.visual?.characters),
+    ...video.castIds(c.visual?.bystanders)]));
+  const cropped = new Set(takes.flatMap(t => t.owner.croppedPrincipals ?? []).filter(id => !visible.has(id)));
+  const staged = new Set([...spoken,...visible,...cropped]);
+  for (const card of cards) {
+    for (const item of [...(card.timeline?.images ?? []),...(video.openingPositions(card) ?? []),
+      ...(card.visual?.references ?? []),...(card.visual?.characterInputs ?? [])]) {
+      if (item.character) staged.add(item.character);
+    }
+  }
+  const direction = {...first.videoDirection};
+  delete direction.durationSeconds;
+  delete direction.h3Pacing;
+  delete direction.referenceContinuity;
+  const owner = {...last,frames:{...first.frames,...(last.frames?.end && {end:last.frames.end})},
+    videoDirection:direction,croppedPrincipals:[...cropped],
+    ...(scene.speakers && {speakers:scene.speakers.filter(id => spoken.has(id))}),
+    ...(scene.speakerReferences && {speakerReferences:scene.speakerReferences.filter(r=>staged.has(r.character))})};
+  return {owner,cards};
+}
+
+module.exports = {readGroups, units, boundary, creativeShot, view, candidateView};

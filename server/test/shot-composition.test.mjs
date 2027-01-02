@@ -714,7 +714,7 @@ test('a new prop state and padded card lengths cannot split one fixed camera per
   const issue=()=>preview().findings.find(f=>f.code==='shot_merge_candidate');
   assert.equal(issue().level,'bad');
   assert.deepEqual(issue().mergePlan,{
-    sourceShotIds:['s0001','s0002'],estimatedSeconds:10.87,maxSeconds:14,
+    sourceShotIds:['s0001','s0002'],provisional:true,estimatedSeconds:10.87,maxSeconds:14,
     pictures:[{shotId:'s0001',momentId:'m0',beatKey:'b0',role:'opening'},
       {shotId:'s0002',momentId:'m1',beatKey:'b1',role:'guide'}]
   });
@@ -732,4 +732,118 @@ test('a new prop state and padded card lengths cannot split one fixed camera per
   cards[1].boundaryBefore.kind='setup_cut';
   cards[1].performance.unshift({kind:'action',text:'Wait at the door.',durationSeconds:4});
   assert.equal(issue(),undefined);
+});
+
+import { dialogueBoard } from './workflow-fixture.mjs';
+import { sceneTimingContext } from '../dist/timing-check.js';
+
+test('one planned insert keeps both joins, while a required listener keeps only its entrance',()=>{
+  const board=dialogueBoard([['A'],['B'],['A']]), [left,mid,end]=board.SCENES;
+  const scene=board.STRUCTURE.scenes[0];
+  mid.boundaryBefore.kind=end.boundaryBefore.kind='setup_cut';
+  mid.shot.cutRole='insert';
+  mid.narration[0].delivery='off_screen';
+  const first=mid.moments[0];
+  first.requiresRead=true;
+  first.visible='The ink on the contract date.';
+  const joins=()=>shotComposition().sceneIssues(scene,board.SCENES,'en').filter(r=>
+    ['shot_merge_candidate','shot_run_review','fragmented_exchange_review'].includes(r.code));
+  for (const takes of [false,true]) {
+    for (const card of board.SCENES) card.visual.video=takes?{path:card.id+'.mp4'}:undefined;
+    assert.deepEqual(joins(),[]);
+    const timing=sceneTimingContext(board,'.');
+    const preview=compositionPreview(board,'a'.repeat(64),1,undefined,timing.rows,undefined,timing);
+    assert.ok(!preview.findings.some(f=>f.code==='shot_merge_candidate'));
+  }
+  first.requiresRead=false;
+  mid.boundaryBefore.reason='The printed date is too small to read beside the faces.';
+  assert.deepEqual(joins(),[]);
+  mid.boundaryBefore.reason='Show the date.';
+  assert.ok(joins().length);
+  first.requiresRead=true;
+  mid.shot.cutRole='reaction';
+  first.visible='Her eyes widen.';
+  mid.boundaryBefore.reason='His shoulder hides her face.';
+  assert.deepEqual(joins().map(f=>f.where),[end.id]);
+  mid.moments.push({id:'ring',visible:'A ring on her thumb.',requiresRead:true});
+  assert.deepEqual(joins().map(f=>f.where),[end.id]);
+  for (const reason of ['Her smile is hidden by his shoulder.', 'His shoulder is hiding her face.',
+    'His shoulder would have hidden her face.', 'A sleeve concealed her eyes.',
+    'His shoulder is occluding her smile.', 'The box obstructed her face.',
+    'The waving hand was upstaging her expression.', 'The sleeve is blocking her eyes.',
+    'Her eyes were being blocked by his sleeve.', 'Her eyes blocked by his sleeve.',
+    '앞사람 어깨가 아이의 얼굴을 가린다.', '치켜든 손이 아이의 표정을 가렸다.']) {
+    mid.boundaryBefore.reason=reason;
+    assert.deepEqual(joins().map(f=>f.where),[end.id],reason);
+  }
+  for (const reason of ['She waits behind the counter.','Keep the blocking simple.','Nothing is hidden.',
+    'Her face is fully visible. The sleeve hides a ring.', 'Her face remains visible while his sleeve hides a ring.',
+    'His shoulder is not hiding her face.', 'He would never have hidden her face.',
+    '어깨가 얼굴을 가리지 않는다.', '얼굴은 보이고 손이 반지를 가린다.', '그녀의 얼굴을 가리킨다.',
+    'His sleeve is hiding a ring below her face.', 'Her face remains visible while his sleeve is blocking a ring.',
+    'His face blocked the ring.', 'His face concealed her hand.', 'His sleeve hides the ring below her face.']) {
+    mid.boundaryBefore.reason=reason;
+    assert.ok(joins().some(f=>f.where===mid.id),reason);
+  }
+  first.requiresRead=false;
+  mid.boundaryBefore.reason='His shoulder hides her face.';
+  assert.ok(joins().some(f=>f.where===mid.id));
+  mid.shot.cutRole='cutaway';
+  assert.equal(shotComposition().protectsVisualJoin(mid,end),false);
+  assert.equal(shotComposition().protectsVisualJoin(left,mid),false);
+});
+
+test('the whole run must fit and an incompatible third voice cannot claim the middle shot twice',()=>{
+  for (const paths of [false,true]) {
+    const board=dialogueBoard([['A'],['B'],['C']],paths);
+    const context=sceneTimingContext(board,'.');
+    const calls=[];
+    const tracked={...context,resolveJoin:cards=>{
+      calls.push(cards.map(c=>c.id));
+      return context.resolveJoin(cards);
+    }};
+    const result=compositionPreview(board,'hash',1,undefined,context.rows,undefined,tracked);
+    const merges=result.findings.filter(f=>f.code==='shot_merge_candidate');
+    assert.equal(merges.length,1);
+    assert.equal(merges[0].level,'bad');
+    assert.equal(merges[0].shotId,paths?'s0002':'s0001');
+    if (!paths) assert.deepEqual(merges[0].mergePlan.sourceShotIds,['s0001','s0002']);
+    assert.ok(calls.some(ids=>ids.join()===board.SCENES.map(c=>c.id).join()));
+    assert.ok(!result.findings.some(f=>f.code==='fragmented_exchange_review'));
+    assert.throws(()=>checkShotRun(board,1,undefined,context.rows,false,tracked),/shot_merge_candidate/);
+  }
+});
+
+test('partial capacity preserves the editorial gate and the notice stays outside execution',()=>{
+  const board=dialogueBoard();
+  const {SCENES:cards}=board, scene=board.STRUCTURE.scenes[0];
+  const rows=cards.map(c=>({sceneNo:1,shotIds:[c.id],maxSeconds:14,tool:'same'}));
+  const check=()=>compositionPreview(board,'hash',1,undefined,rows);
+  const merge=()=>check().findings.find(f=>f.code==='shot_merge_candidate');
+  const notice=()=>check().findings.filter(f=>f.code==='cut_capacity_unverified');
+  assert.equal(merge().mergePlan.provisional,true);
+  assert.equal(notice().length,1);
+  assert.ok(!shotComposition().sceneIssues(scene,cards,'en',false,rows).some(r=>r.code==='cut_capacity_unverified'));
+  const policy={mode:'physical',limit:2};
+  rows[0].joinVoice=policy;
+  rows[1].joinVoice={mode:'external',limit:0};
+  assert.equal(merge().level,'bad');
+  assert.equal(notice().length,1);
+  rows[1].joinVoice=policy;
+  assert.equal(merge(),undefined);
+  rows[1].shotIds=['stale'];
+  assert.equal(merge().level,'bad');
+  assert.equal(notice().length,1);
+  rows[1].shotIds=[cards[1].id];
+  rows[1].tool='other';
+  rows[1].joinVoice={mode:'external',limit:0};
+  assert.equal(merge(),undefined);
+  const join=resolveJoin=>shotComposition().joinAssessment(cards,rows,{rows,resolveJoin});
+  const exact={shotIds:cards.map(c=>c.id),tool:'combined',status:'verified',operation:'reference',fps:24,maxSeconds:10};
+  assert.equal(join(()=>({...exact,joinVoice:policy})).limit,0);
+  assert.equal(join(()=>({...exact,joinVoice:{...policy,limit:3}})).limit,10);
+  assert.equal(join(()=>({...exact,operation:undefined})).limit,0);
+  assert.equal(join(()=>({...exact,status:'unknown'})).limit,0);
+  rows[1].engine='wan'; rows[0].engine='veo';
+  assert.equal(join(()=>exact).limit,0);
 });

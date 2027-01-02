@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { checkRead, detailsIn, faceCue, footCue, foreground, hasHand, sharedGesture, visibleNow, type FrameView } from './frame-evidence.js';
+import { checkRead, detailsIn, faceCue, footCue, foreground, hasHand, sharedGesture, stripQuotes, visibleNow, type FrameView } from './frame-evidence.js';
 import {
   compareOpeningSizes,
   depthIntentFindings,
@@ -61,6 +61,7 @@ export interface DirectingFinding {
     | 'shot_static_travel'
     | 'moment_framing_mismatch'
     | 'emotion_shift_cut_review'
+    | 'dialogue_focus_review'
     | 'insert_cut_review'
     | 'moment_coverage_conflict'
     | 'moment_coverage_review'
@@ -181,6 +182,83 @@ function effectiveScaleAtMoment(shot: ShotDirectingContext, m: MomentEvidence, i
   if (m.cameraSize) return m.cameraSize;
   if (isStatic(shot.camera.cameraTechnique)) return shot.openingSize;
   return undefined;
+}
+
+// Look for a change, not the mere presence of a face, eyeline or held pose.
+const expressionChange = /\b(?:(?:lifts?|raises?) (?:her |his |their |the )?(?:eyes|gaze)|(?:eyes|gaze) (?:lift|rise|widen|squeeze shut|lifts|rises|widens|widening|lifting)|squeezes? (?:her |his |their )?eyes shut|loses? (?:her |his |their )?smile|(?:embarrassed|fading|emerging) smile|smile (?:emerges|appears|fades|falters|vanishes|drops|spreads|leaving|leaves|fading)|smiles|flinches|grimaces|(?:face|expression) falls|tears (?:well|fill|form|spill)|jaw clenches)\b/gi;
+
+// A simple named subject is evidence. A nearby name, speaker or camera target
+// cannot identify a pronoun, a second person's reaction or an ambiguous alias.
+function namedPrincipal(subject: string, cast: string[], ctx: SequenceDirectingContext) {
+  const key = subject.trim().toLowerCase();
+  const ids = cast.filter(id => [id, ...(ctx.castNames?.get(id) ?? [])].some(name => name.toLowerCase() === key));
+  return ids.length === 1 ? ids[0] : undefined;
+}
+
+function changingFaces(text: string, cast: string[], ctx: SequenceDirectingContext) {
+  const subjects: Array<string | undefined> = [];
+  for (const sentence of stripQuotes(text).split(/[.!?;\n,]|\b(?:but|then)\b/i)) {
+    const cue = visibleNow(sentence, true);
+    if (/\b(?:never|without|not|cannot)\b|n['’]t\b/i.test(cue)) continue;
+    for (const match of cue.matchAll(expressionChange)) {
+      const prefix = cue.slice(0, match.index).trim().replace(/['’]s$/i, '');
+      subjects.push(namedPrincipal(prefix,cast,ctx));
+    }
+  }
+  return subjects;
+}
+
+function faceInTime(ctx: SequenceDirectingContext, shot: ShotDirectingContext, m: MomentEvidence, index: number, cast: string[], person: string) {
+  const size = effectiveScaleAtMoment(shot, m, index, shot.moments.length);
+  if (!size || !FACIAL_READABLE_SCALES.has(size)) return false;
+  const guide = m.compositionFraming;
+  const view = shot.card.visual?.camera?.view as (FrameView & {subjectId?:string}) | undefined;
+  if (guide?.size) {
+    if (guide.subjectId) return guide.subjectId === person;
+    return cast.length === 1 && faceCue.test(guide.evidence ?? '');
+  }
+  if (index && (!isStatic(shot.camera.cameraTechnique) || size !== shot.openingSize ||
+      shot.closingSubject && namedPrincipal(shot.closingSubject,cast,ctx) !== person)) return false;
+  if (guide?.subjectId && guide.subjectId !== person) return false;
+  if (!view || view.subjectType === 'object' || view.subjectType === 'detail') return false;
+  if (view.subjectId) return view.subjectId === person;
+  return cast.length === 1 && faceCue.test([view.subject, view.crop].join(' '));
+}
+
+function dialogueFocus(ctx: SequenceDirectingContext, shot: ShotDirectingContext): DirectingFinding[] {
+  const { card, scene } = shot;
+  if (!ctx.isV2 || !Array.isArray(card.narration) || !card.moments?.length || scene?.videoDirection?.stagedAction ||
+      !loadResolverMod('../../skills/storyboard/references/shot-video.js').isGeneratedShot(scene, card)) return [];
+  const lines = loadResolverMod('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card) as NonNullable<typeof card.narration>;
+  if (!lines.some(line => typeof line?.tts === 'string' && line.tts.trim() && (line.delivery === 'on_screen' || line.delivery === 'off_screen') &&
+    line.voiceoverKind !== 'inner_thought')) return [];
+
+  const cast = [...new Set(contractCastOf(card))];
+  const ids = new Set<string>(), rivals = new Set<string>();
+  shot.moments.forEach((m, index) => {
+    const visible = changingFaces(m.visible, cast, ctx);
+    const response = changingFaces(m.response ?? '', cast, ctx);
+    const faces = [...visible, ...response];
+    if (!faces.length) return;
+    const needs = classifyMomentNeeds(shot, m);
+    // Eyes and lips can carry the expression itself. They still count as
+    // detail for framing, but only a separate cue competes for attention.
+    const evidence = visibleNow(m.visible, true);
+    const detail = shot.cutRole === 'insert' || DETAIL_CUE_RE.test(evidence) || hasHand(evidence) ||
+      footCue.test(evidence) || /\b(?:charm|cord|banner)\b/i.test(evidence) ||
+      detailsIn(evidence).some(d => d.label !== 'lips' && d.label !== 'tears/eyes');
+    const committed = response.length > 0 || shot.cutRole === 'reaction' || m.phase === 'reaction' ||
+      (m.requiresRead && needs.includes('facial_response') && !detail);
+    if (cast.length < 2 && !detail && !committed) return;
+    if (faces.every(person => person && faceInTime(ctx, shot, m, index, cast, person))) return;
+    ids.add(m.momentId);
+    if (cast.length > 1) rivals.add('the other face');
+    if (detail) rivals.add('hands or a moving detail');
+  });
+  if (!ids.size) return [];
+  const rival = [...rivals].join(' and ') || 'the surrounding action';
+  return [{code:'dialogue_focus_review', level:'warn', scope:'shot', shotId:shot.shotId,
+    message:`At ${[...ids].join(', ')} — does the changing face draw the eye before the next line, even beside ${rival}? Compare holding the frame, moving attention in time and cutting. What would each lose?`}];
 }
 
 function evaluateMoment(
@@ -386,6 +464,7 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
 
   const sameScene = ctx.shots.filter(other => other.sceneNo === shot.sceneNo);
   findings.push(...alignmentFindings(shot,!!physical,sameScene));
+  findings.push(...dialogueFocus(ctx, shot));
   if (shot.feel && shot.info) {
     if (shot.cutRole === 'insert' && shot.openingSize && TIGHT_SCALES.has(shot.openingSize)) {
       if (!shot.why) {

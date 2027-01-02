@@ -386,3 +386,105 @@ test('emotional framing, lighting, ECU restraint and regression diagnostics catc
   assert.equal(resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, crossCycleEcus, splitCycles)).sequenceFindings.filter(f => f.code === 'ecu_overuse_in_scene').length, 1);
   assert.equal(resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, callbackEcus)).sequenceFindings.filter(f => f.code === 'ecu_overuse_in_scene').length, 0);
 });
+
+test('dialogue focus gathers competing changes in order without requiring a cut or changing a hint', () => {
+  const scene = {no:3,videoDirection:{stagedAction:false}};
+  const board = {STORY:{shotVideoVersion:2,cast:[{id:'princess',name:'Elia'},{id:'jinsu',name:'Jinsu'}]}};
+  const line = {tts:'Thank you.',delivery:'on_screen'};
+  const card = {id:'s0379',type:'points',scene:3,shot:{size:'ms',cameraWork:{technique:'camera.static'}},
+    narration:[line],visual:{character:['princess',{id:'jinsu'}],camera:{view:{subjectId:'princess'}}},
+    moments:[{id:'m-a911',visible:'Elia faces Jinsu.'},{id:'m-a912',visible:'Elia raises her eyes to his, holding a pendant.'},
+      {id:'m-a913',visible:'Jinsu smiles with both hands open.'}]};
+  const read = () => resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots[card.id];
+  const question = () => read().findings.filter(f=>f.code==='dialogue_focus_review');
+  assert.equal(question().length,1);
+  assert.match(question()[0].message,/m-a912, m-a913.*other face.*hands/);
+  assert.doesNotMatch(question()[0].message,/m-a911/);
+  assert.equal(question()[0].level,'warn');
+  assert.ok(!question()[0].consequential);
+  for (const delivery of [undefined,'voiceover']) {
+    line.delivery=delivery;
+    assert.equal(question().length,0);
+  }
+  line.delivery='off_screen';
+  for (const variant of [{voiceoverKind:'inner_thought'}, {tts:' '}]) {
+    card.narration=[{...line,...variant}];
+    assert.equal(question().length,0);
+  }
+  card.narration=[line];
+  for (const [key,value] of [['stagedAction',true],['stagedAction',false]]) {
+    scene.videoDirection[key]=value;
+    assert.equal(question().length,value?0:1);
+  }
+  scene.render={mode:'still_camera'};
+  assert.equal(question().length,0);
+  scene.render.mode='generated_video';
+  card.moments=[{id:'m-a703',visible:'Jinsu scratches his head with an embarrassed smile.'}];
+  assert.match(question()[0].message,/m-a703/);
+  const m=card.moments[0];
+  for (const visible of ['She looks him over with her brows raised.', 'Her blue eyes meet his.', 'Jinsu faces Elia.',
+    'She says “Elia smiles.”', 'He never smiles.', 'Her hidden smile fades.', 'The seal lies face up.', 'One coffee, please.']) {
+    m.visible=visible;
+    assert.deepEqual(question(),[],visible);
+  }
+  m.visible='Her smile fades.';
+  assert.equal(question().length,1);
+  card.visual.character=['princess'];
+  assert.equal(question().length,0);
+  for (const visible of ['Tears well in her eyes.', 'A smile fades from Elia’s lips.']) {
+    m.visible=visible;
+    assert.equal(question().length,0);
+    m.requiresRead=true;
+    assert.equal(question().length,1);
+    delete m.requiresRead;
+  }
+  m.visible='Elia flinches.';
+  m.requiresRead=true;
+  assert.equal(question().length,1);
+  m.requiresRead=false;
+  m.actionCue={response:'Elia flinches.'};
+  assert.equal(question().length,1);
+  delete m.actionCue;
+  m.visible='Elia flinches and drops the key.';
+  assert.equal(question().length,1);
+  card.narration=[];
+  assert.equal(question().length,0);
+});
+
+test('a close size must reach the named listener by the cue', () => {
+  const scene={no:1}, board={STORY:{shotVideoVersion:2,cast:[{id:'p',name:'Elia'},{id:'j',name:'Jinsu'}]}};
+  const reaction={id:'turn',visible:'Elia smiles.'};
+  const card={id:'r',scene:1,narration:[{tts:'Here.',delivery:'on_screen'}],
+    visual:{character:['p','j'],camera:{view:{subjectId:'p'}}},
+    shot:{size:'mcu',cameraWork:{technique:'camera.static'}},moments:[reaction]};
+  const count=()=>resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.r.findings
+    .filter(f=>f.code==='dialogue_focus_review').length;
+  assert.equal(count(),0);
+  for (const visible of ['She smiles.', 'Eliana smiles.', 'Jinsu smiles.', 'Elia smiles and Jinsu flinches.']) {
+    reaction.visible=visible;
+    assert.equal(count(),1,visible);
+  }
+  reaction.visible='Elia smiles.';
+  board.STORY.cast[1].name='Elia';
+  assert.equal(count(),1);
+  board.STORY.cast[1].name='Jinsu';
+  card.visual.camera.view.subjectType='detail';
+  assert.equal(count(),1);
+  delete card.visual.camera.view.subjectType;
+  card.moments=[{id:'start',visible:'Elia waits.'},reaction];
+  card.shot.landing={subject:'Elia',crop:'MCU'};
+  assert.equal(count(),0);
+  card.shot.landing.subject='Jinsu';
+  assert.equal(count(),1);
+  card.moments=[{id:'start',visible:'They approach.'},reaction,{id:'end',visible:'They stop.'}];
+  card.shot.cameraWork.technique='camera.dolly-in';
+  card.shot.landing={subject:'Elia',crop:'close-up'};
+  assert.equal(count(),1);
+  const guide={momentIds:['turn'],triggers:['continuity'],framing:{subjectId:'pendant',size:'cu'}};
+  card.visual.guideFrames=[guide];
+  assert.equal(count(),1);
+  guide.framing.subjectId='p';
+  assert.equal(count(),0);
+  reaction.referenceUse='pose';
+  assert.equal(count(),1);
+});

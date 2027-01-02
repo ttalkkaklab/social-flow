@@ -3892,3 +3892,41 @@ it('shot_icons validates, writes and clears shot.composition, and composition_ch
   const deadCenter = checkComposition({ path: dir, shotId: a.id, observations: obs(0.50) }).shots[0];
   assert.ok(deadCenter.framingAdvice?.some(line => line.startsWith('framing_recentered_drift mina ')));
 });
+
+import {dialogueBoard,dialogueScript,durationBoard,insertBoard} from './workflow-fixture.mjs';
+import {spawnSync as runChecker} from 'node:child_process';
+import {fileURLToPath as checkerPath} from 'node:url';
+
+it('saved joins retain only feasible co-staging signals and both file checks preserve their per-shot limits',()=>{
+  const dir=tmp(), file=join(dir,'scenes.js');
+  const cli=checkerPath(new URL('../../skills/storyboard/references/check-scenes.js',import.meta.url));
+  const check=board=>{
+    writeFileSync(file,dialogueScript(board));
+    const run=runChecker(process.execPath,[cli,dir,'--json'],{encoding:'utf8'});
+    assert.ok([0,1].includes(run.status),run.stderr);
+    const found=JSON.parse(run.stdout);
+    return {codes:found.findings.map(f=>f.code),passedExecution:!!found.format};
+  };
+  for (const paths of [false,true]) {
+    for (const board of [dialogueBoard(undefined,paths),durationBoard(paths),insertBoard(paths),insertBoard(paths,false)]) {
+      const result=check(board);
+      assert.equal(result.passedExecution,true);
+      assert.ok(!result.codes.includes('shot_merge_candidate'));
+      const read=readStoryboard(storyboardReadSchema.parse({path:dir}));
+      assert.ok(read.boundaryReview.boundaries.every(b=>!b.signals.includes('co_stage_exchange')));
+      assert.ok(!read.shotCompositions[0].findings.some(f=>f.code==='shot_merge_candidate'));
+    }
+    const board=dialogueBoard([['A'],['B']],paths);
+    assert.ok(check(board).codes.includes('shot_merge_candidate'));
+    const read=readStoryboard(storyboardReadSchema.parse({path:dir}));
+    assert.ok(read.boundaryReview.boundaries[0].signals.includes('co_stage_exchange'));
+  }
+  const data=durationBoard(true);
+  data.SCENES[0].duration=data.SCENES[0].narration[0].spokenSeconds=10;
+  const neighbor=data.SCENES.pop();
+  assert.ok(!check(data).codes.includes('shot_over_route_limit'));
+  data.SCENES.push(neighbor);
+  assert.ok(!check(data).codes.includes('shot_over_route_limit'));
+  data.SCENES[0].duration=15;
+  assert.ok(check(data).codes.includes('shot_over_14s'));
+});

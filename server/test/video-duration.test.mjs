@@ -115,3 +115,25 @@ test('MSR coverage rounds upward on the actual fps grid and rejects over-limit s
   assert.equal(extMax.request.numFrames, 323);
   assert.equal(assessVideoDuration('astra_genai_scene', { model: 'minimax-h3', h3Extend: true }, 324 / 24).status, 'split_required');
 });
+
+test('installed duration tables preserve hosted model grids and unsupported model errors',async()=>{
+  const {HOSTED_VIDEO_ROUTES}=await import('../dist/hosted-video-routes.js');
+  const {videoCatalog}=await import('../dist/video-registry.js');
+  const {assessVideoDuration:installed}=require('../dist/timing-check.bundle.cjs');
+  for (const {tool,modelConstraints} of videoCatalog().adapters) {
+    const seconds=HOSTED_VIDEO_ROUTES[tool]?.seconds;
+    if (!seconds) continue;
+    for (const model of [undefined,...Object.keys(modelConstraints ?? {}),'unsupported-model']) {
+      for (const lastImagePath of [undefined,'end.png']) {
+        const input={model,lastImagePath};
+        let grid;
+        try { grid=seconds(input); }
+        catch (err) {
+          assert.throws(()=>installed(tool,input),{message:err.message},tool);
+          continue;
+        }
+        assert.deepEqual(installed(tool,input).limits.seconds,grid,tool+' '+model);
+      }
+    }
+  }
+});

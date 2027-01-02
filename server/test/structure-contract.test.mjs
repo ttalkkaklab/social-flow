@@ -156,3 +156,71 @@ test('composition supports far-edge positions, eye-line ownership, and intention
   const sameEdge = [{ id: 's0001', type: 'points', scene: 1, shot: { size: 'mcu', composition: { ...base, lookRoom: 'left' } } }];
   assert.ok(structure.checkCompositions(sameEdge).some(f => f.level === 'warn' && f.what.includes('short-sided frame sets lookRoom none')));
 });
+
+import {dialogueBoard} from './workflow-fixture.mjs';
+import {sceneTimingContext} from '../dist/timing-check.js';
+
+test('two scenes may describe one event even when a detail or listener needs a second view',()=>{
+  const board=dialogueBoard([['A'],['B']]);
+  board.STORY.authoring='story-first';
+  const [left,right]=board.SCENES, scene=board.STRUCTURE.scenes[0];
+  board.STRUCTURE.scenes.push({...scene,no:2,time:'Immediately after',pictureBeats:scene.pictureBeats.slice(1)});
+  board.STRUCTURE.sequences[0].scenes.push(2);
+  scene.pictureBeats=scene.pictureBeats.slice(0,1);
+  right.scene=2;
+  right.boundaryBefore.kind='scene_start';
+  const codes=()=>structure.sceneBoundaryFindings(board).map(f=>f.code);
+  assert.deepEqual(codes(),['shot_merge_candidate']);
+  right.shot.cutRole='insert';
+  right.moments[0].requiresRead=true;
+  assert.deepEqual(codes(),['scene_boundary_review']);
+  right.shot.cutRole='reaction';
+  right.moments[0].visible='Her eyes widen.';
+  right.boundaryBefore.reason='His shoulder hides her face.';
+  assert.deepEqual(codes(),['scene_boundary_review']);
+  delete right.moments[0].requiresRead;
+  assert.deepEqual(codes(),['shot_merge_candidate']);
+  left.shot.cutRole='insert';
+  left.boundaryBefore.reason='The date is too small to read.';
+  assert.deepEqual(codes(),['scene_boundary_review']);
+  delete left.shot.cutRole;
+  const rows=board.SCENES.map(s=>({sceneNo:s.scene,shotIds:[s.id],maxSeconds:5}));
+  assert.deepEqual(structure.continuityReviews(board,undefined,undefined,{rows}),[]);
+});
+
+test('a scoped scene review honors earlier reservations across single-shot scenes',()=>{
+  const board=dialogueBoard([['A'],['B'],['C']]);
+  board.STORY.authoring='story-first';
+  const [base]=board.STRUCTURE.scenes;
+  board.STRUCTURE.scenes=board.SCENES.map((card,i)=>{
+    card.scene=i+1;
+    card.boundaryBefore.kind='scene_start';
+    return {...base,no:card.scene,pictureBeats:[base.pictureBeats[i]],speakers:card.visual.character};
+  });
+  board.STRUCTURE.sequences[0].scenes=[1,2,3];
+  const rows=board.SCENES.map(c=>({sceneNo:c.scene,shotIds:[c.id],maxSeconds:14,joinVoice:{mode:'physical',limit:2}}));
+  const scoped=no=>structure.continuityReviews(board,no,rows,{rows}).map(f=>f.where);
+  assert.deepEqual(scoped(2),['scene 2']);
+  assert.deepEqual(scoped(3),[]);
+  assert.deepEqual(structure.sceneBoundaryFindings(board,rows,{rows}).map(f=>[f.code,f.where]),
+    [['shot_merge_candidate','scene 2'],['scene_boundary_review','scene 3']]);
+  rows[0].maxSeconds=5;
+  assert.deepEqual(scoped(3),['scene 3']);
+
+  for (const card of board.SCENES) card.duration=card.narration[0].spokenSeconds=7;
+  const [a,b,c]=board.STRUCTURE.scenes;
+  a.exitTransition={transition:'cut'};
+  b.exitTransition={transition:'dissolve',transitionSeconds:0.5};
+  c.exitTransition={transition:'end'};
+  const check=()=>{
+    const ctx=sceneTimingContext(board,'.');
+    assert.deepEqual(ctx.rows.map(r=>r.maxSeconds),[345/24,345/24,345/24]);
+    assert.equal(ctx.rows[1].joinMaxSeconds,333/24);
+    const result=structure.sceneBoundaryFindings(board,ctx.rows,ctx);
+    assert.deepEqual(result,structure.sceneBoundaryFindings(board,ctx.rows));
+    return result.filter(f=>f.code==='shot_merge_candidate').map(f=>f.where);
+  };
+  assert.deepEqual(check(),[]);
+  board.SCENES[1].duration=board.SCENES[1].narration[0].spokenSeconds=333/24-7;
+  assert.deepEqual(check(),['scene 2']);
+});

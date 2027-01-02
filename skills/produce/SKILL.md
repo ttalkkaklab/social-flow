@@ -714,7 +714,7 @@ voiceSettings; declare text language separately when the API auto-detects it. No
 listening, STT, scores, retry-to-pass loop or human listening approval runs by default;
 an explicitly requested review/improvement loop may inspect actual media and report findings.
 
-On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Keep each line’s pinned voice and receipt.
+On version 2 boards, preserve each approved view, speaker, delivery and pause. Carry replies together while [the deciding change wins the frame](../storyboard/references/directing-grammar.md#the-deciding-change-wins-the-frame) and the combined performance fits the route. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Keep each line’s pinned voice and receipt. Watch at delivery size muted first, then with native sound and both joins.
 Use WAV, preserve the selected voice and speed, and resample differing sample rates before
 assembly. The current builder cannot concatenate MP3 as PCM. Keep speech at speed 1 unless
 the user requested another speed under [tts-speed.md](references/tts-speed.md).

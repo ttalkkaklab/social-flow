@@ -5477,3 +5477,226 @@ test('storyboard H3 continuation resolves previousShotId receipt, enforces 102..
  museFx.save();
  assert.throws(() => planVideo({ episode: museFx.episode, sceneNo: 1, requestId: 'muse-prev-shot', args: {} }, false), /previousShotId/);
 });
+
+import { dialogueBoard, dialogueScript, durationBoard } from './workflow-fixture.mjs';
+import { sceneTimingContext } from '../dist/timing-check.js';
+
+test('candidate owners validate the full declaration, then narrow the references and voice mode to the actual members',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'join-members-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const board=dialogueBoard([['A'],['B'],['C'],[]]), scene=board.STRUCTURE.scenes[0];
+  const [a,b,c,e]=board.SCENES;
+  e.visual.character=['E'];
+  c.narration[0].delivery='off_screen';
+  scene.speakerReferences=['A','B','C','E'].map(character=>({character,path:character+'.wav'}));
+  const before=structuredClone(board);
+  const resolve=()=>sceneTimingContext(board,dir);
+  const context=resolve();
+  assert.deepEqual(context.rows.map(r=>r.joinVoice?.mode),['physical','physical','external','physical']);
+  const moments=require('../../skills/storyboard/references/shot-moments.js');
+  const fit=(cards,ctx=context)=>moments.joinAssessment(cards,ctx.rows,ctx);
+  assert.deepEqual(context.resolveJoin([a,b,c]).shotIds,[a.id,b.id,c.id]);
+  assert.equal(context.resolveJoin([a,b,c]).status,'verified');
+  assert.equal(fit([a,b,c]).limit,0);
+  assert.equal(fit([a,b]).limit,14);
+  assert.equal(fit([a,b],context).provisional,false);
+  assert.equal(fit([a,b,c],{rows:context.rows}).provisional,true);
+  assert.equal(context.resolveJoin([b,a]).status,'unknown');
+  assert.equal(context.resolveJoin([a,{...b}]).status,'unknown');
+  assert.deepEqual(board,before);
+  e.visual.character=[];
+  assert.match(resolve().resolveJoin([a,b]).reason,/scene_reference_owner/);
+  a.visual.character=['A','E'];
+  a.visual.locationFrame={headed:['A']};
+  assert.equal(resolve().resolveJoin([a,b]).status,'verified');
+  b.visual.bystanders=['E'];
+  assert.equal(resolve().resolveJoin([a,b]).status,'verified');
+  scene.speakers=['A','B'];
+  assert.match(resolve().resolveJoin([a,b]).reason,/scene_speaker_mismatch/);
+  scene.speakers=['A','B','C'];
+  board.STORY.shotBoundaryVersion=1;
+  c.narration[0].delivery='voiceover';
+  assert.deepEqual(resolve().resolveJoin([a,b,c]).joinVoice,{mode:'native_all',limit:2});
+  assert.equal(fit([a,b,c],resolve()).limit,0);
+  delete board.STORY.shotBoundaryVersion;
+  board.PRODUCTION.videoModel={engine:'kling',model:'kling-4.0'};
+  c.narration[0].delivery='on_screen';
+  e.narration=[{speaker:'E',delivery:'voiceover',tts:'A fourth voice.'}];
+  scene.speakers.push('E');
+  const kling=resolve();
+  assert.deepEqual(kling.resolveJoin([a,b,c,e]).joinVoice,{mode:'native_all',limit:3});
+  assert.equal(fit([a,b,c],kling).limit,14);
+  assert.equal(fit([a,b,c,e],kling).limit,0);
+});
+
+test('only a confirmed combined operation supersedes a derived tool switch',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'join-choice-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const board=durationBoard();
+  const [a,b]=board.SCENES;
+  b.narration[0].delivery='off_screen';
+  const context=()=>sceneTimingContext(board,dir);
+  const fit=ctx=>require('../../skills/storyboard/references/shot-moments.js').joinAssessment([a,b],ctx.rows,ctx);
+  assert.equal(new Set(context().rows.map(r=>r.tool)).size,2);
+  assert.equal(fit(context()).limit,8);
+  assert.equal(fit({rows:context().rows}).limit,0);
+  b.visual.video={operation:'image'};
+  assert.equal(fit(context()).limit,0);
+  b.visual.video={tool:'veo_img2video'};
+  assert.equal(fit(context()).limit,0);
+  b.visual.video={fps:30};
+  assert.equal(fit(context()).limit,0);
+  delete b.visual.video;
+  b.visual.frames={end:'ending.jpg'};
+  assert.equal(fit(context()).limit,0);
+  delete b.visual.frames;
+  b.visual.source='recording';
+  assert.equal(fit(context()).limit,0);
+});
+
+test('installed timing, planning, both file checks and assembly share the same route without credentials or packages',t=>{
+  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'join-installed-')));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const plugin=path.join(root,'plugin'), home=path.join(root,'home'), tokens=path.join(home,'tokens');
+  const episode=path.join(root,'episode'), dir=path.join(episode,'storyboard');
+  for (const d of [dir,tokens,path.join(episode,'.work'),path.join(plugin,'server')]) fs.mkdirSync(d,{recursive:true});
+  for (const p of ['server/dist','skills']) fs.cpSync(path.join(import.meta.dirname,'../..',p),path.join(plugin,p),{recursive:true});
+  for (let p=plugin; ; p=path.dirname(p)) {
+    assert.equal(fs.existsSync(path.join(p,'node_modules')),false,p);
+    if (p===path.dirname(p)) break;
+  }
+  const bundle=path.join(plugin,'server/dist/timing-check.bundle.cjs');
+  assert.doesNotMatch(fs.readFileSync(bundle,'utf8'),/src\/(?:config|video-routing|index)\.ts|loadEnvFile|node_modules\/|@google\/genai/);
+  fs.writeFileSync(path.join(tokens,'.env'),'SOCIAL_FLOW_JOIN_MARKER=unexpected\n');
+  const env={HOME:home,SNS_TOKEN_DIR:tokens,PATH:path.dirname(process.execPath)+path.delimiter+process.env.PATH};
+  const child=(args,input)=>spawnSync(process.execPath,['--no-global-search-paths',...args],
+    {cwd:plugin,encoding:'utf8',env,input,timeout:30000});
+  const board=dialogueBoard(undefined,true);
+  const write=board=>fs.writeFileSync(path.join(dir,'scenes.js'),dialogueScript(board));
+  write(board);
+  const probe=child(['-e',`
+    const fs=require('node:fs'), assert=require('node:assert/strict');
+    const read=fs.readFileSync;
+    let envReads=0,network=0;
+    fs.readFileSync=(p,...args)=>{if(String(p).endsWith('.env'))envReads++;return read(p,...args)};
+    const fail=()=>{network++;throw Error('Unexpected network call')};
+    globalThis.fetch=fail;
+    for (const name of ['node:http','node:https']) require(name).request=fail;
+    const entry=require('./server/dist/timing-check.bundle.cjs');
+    const b=JSON.parse(read(0,'utf8'));
+    const c=entry.sceneTimingContext(b,'../episode');
+    const union=c.resolveJoin(b.SCENES);
+    const timing=entry.assessVideoDuration('astra_genai_scene',{model:'minimax-h3',fps:24},12.25);
+    assert.equal(timing.request.numFrames,294);
+    assert.equal(envReads,0);
+    assert.equal(network,0);
+    assert.equal(process.env.SOCIAL_FLOW_JOIN_MARKER,undefined);
+    assert.ok(!Object.keys(require.cache).some(p=>p.includes('node_modules') || p.endsWith('/config.js')));
+    console.log(JSON.stringify({rows:c.rows,union}));
+  `],JSON.stringify(board));
+  assert.equal(probe.status,0,probe.stderr);
+  const server=sceneTimingContext(board,episode);
+  assert.deepEqual(JSON.parse(probe.stdout),JSON.parse(JSON.stringify({rows:server.rows,union:server.resolveJoin(board.SCENES)})));
+  const ref='./skills/storyboard/references/';
+  const plan=child([ref+'plan-shot-runs.js'],JSON.stringify({route:board.PRODUCTION.videoModel,proposedShots:board.SCENES}));
+  assert.equal(plan.status,0,plan.stderr);
+  const result=JSON.parse(plan.stdout);
+  assert.equal(result.route.maxSeconds,14.375);
+  assert.equal(result.route.voiceLimit,2);
+  assert.equal(result.proposedEvaluation.joins[0].basis,'route_voice_limit');
+  const cli=()=>child([ref+'check-scenes.js',dir,'--json']);
+  const gate=()=>child(['-e',"require('./skills/produce/references/assembly-video-gate.js').check('../episode/.work','../episode/storyboard')"]);
+  for (const data of [board,durationBoard(true),dialogueBoard([['A'],['B']],true)]) {
+    write(data);
+    const output=cli(), report=JSON.parse(output.stdout), assembly=gate();
+    if (data.SCENES[0].duration===3) {
+      assert.equal(output.status,1,output.stderr);
+      assert.ok(report.findings.some(f=>f.code==='shot_merge_candidate'));
+      assert.match(assembly.stderr,/shot_merge_candidate/);
+    } else {
+      assert.equal(output.status,0,output.stderr);
+      assert.ok(report.format,'must reach guidedCheck after the direct execution check');
+      assert.doesNotMatch(output.stdout+assembly.stderr,/shot_merge_candidate|cut_capacity_unverified/);
+      assert.equal(assembly.status,0,assembly.stderr);
+    }
+  }
+  const bad=structuredClone(board);
+  delete bad.SCENES[0].visual.guideFrames;
+  write(bad);
+  assert.match(cli().stdout,/moment_image_missing/);
+  assert.match(gate().stderr,/moment_image_missing/);
+  write(board);
+  fs.renameSync(bundle,bundle+'.unavailable');
+  const broken=cli();
+  assert.equal(broken.status,3,broken.stderr);
+  assert.match(broken.stderr,/timing-check\.bundle/);
+  assert.match(gate().stderr,/timing-check\.bundle/);
+});
+
+test('ready project limits constrain a join without retiming existing individual shots',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'join-project-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  setupProject(root,{video:{engine:'veo',model:'veo-3.1-fast-generate-001',resolution:'720p'}});
+  const episode=path.join(root,'data/c/episodes/probe'),dir=path.join(episode,'storyboard'),work=path.join(episode,'.work');
+  fs.mkdirSync(dir,{recursive:true});
+  fs.mkdirSync(work,{recursive:true});
+  const board=durationBoard(true);
+  delete board.PRODUCTION.videoModel;
+  const cli=path.resolve(import.meta.dirname,'../../skills/storyboard/references/check-scenes.js');
+  const gate=require('../../skills/produce/references/assembly-video-gate.js');
+  const planner=require('../../skills/storyboard/references/plan-shot-runs.js');
+  assert.equal(planner.planShotRuns({episode,proposedShots:board.SCENES}).route.maxSeconds,8);
+  assert.equal(sceneTimingContext(board,episode).resolveJoin(board.SCENES).maxSeconds,8);
+  for (const seconds of [5,10]) {
+    board.SCENES[0].duration=board.SCENES[0].narration[0].spokenSeconds=seconds;
+    fs.writeFileSync(path.join(dir,'scenes.js'),dialogueScript(board));
+    const cliOutput=spawnSync(process.execPath,[cli,dir,'--json'],{encoding:'utf8'});
+    assert.equal(cliOutput.status,0,cliOutput.stderr || cliOutput.stdout);
+    assert.ok(JSON.parse(cliOutput.stdout).format);
+    assert.doesNotMatch(cliOutput.stdout+gate.check(work,dir).warnings.join(),/shot_merge_candidate|shot_over_route_limit/);
+    if (seconds===10) assert.equal(sceneTimingContext(board,episode).rows[0].status,'split_required');
+  }
+});
+
+test('joins use the approved group as a complete take and never count one of its voices twice',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'join-group-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const dir=path.join(root,'.work/video-routing');
+  fs.mkdirSync(dir,{recursive:true});
+  const board=dialogueBoard([['A'],['B'],['C']]), scene=board.STRUCTURE.scenes[0], [a,b,c]=board.SCENES;
+  const group=require('../../skills/storyboard/references/shot-groups.js');
+  const moments=require('../../skills/storyboard/references/shot-moments.js');
+  for (const card of [a,b]) {
+    card.shot.location={id:'room',stateId:'day',revision:'1',continuityGroup:'table',blocking:{axis:['A','B']}};
+    card.shot.videoDesign={action:'The visitor nods.',after:'The visitor faces the table.'};
+  }
+  b.boundaryBefore={kind:'setup_cut',reason:'Her reply.',keepCutReason:'His shoulder hides her face.'};
+  const pair=group.boundary(scene,[a,b],'en','She raises her chin.');
+  fs.writeFileSync(path.join(dir,'state.json'),JSON.stringify({shotGroups:{1:{version:1,groups:[pair]}}}));
+  const ctx=sceneTimingContext(board,root);
+  assert.deepEqual(ctx.rows.map(row=>row.shotIds),[[a.id,b.id],[c.id]]);
+  assert.equal(ctx.resolveJoin([b,c]).status,'unknown');
+  assert.equal(ctx.resolveJoin([a,b,c]).status,'verified');
+  assert.equal(moments.joinAssessment([a,b,c],ctx.rows,ctx).limit,0);
+});
+
+test('the H3 join leaves room for the outgoing handle before testing the 14 s board ceiling',()=>{
+  const moments=require('../../skills/storyboard/references/shot-moments.js');
+  for (const paths of [false,true]) {
+    const board=dialogueBoard([['A'],['B']],paths);
+    const scene=board.STRUCTURE.scenes[0], cards=board.SCENES;
+    for (const c of cards) c.duration=c.narration[0].spokenSeconds=7;
+    const review=()=>{
+      const ctx=sceneTimingContext(board,'.');
+      const merge=moments.sceneIssues(scene,cards,'en',false,ctx.rows,ctx).some(f=>f.code==='shot_merge_candidate');
+      return [ctx.resolveJoin(cards).maxSeconds,merge];
+    };
+    assert.deepEqual(review(),[345/24,true]);
+    scene.exitTransition={transition:'dissolve',transitionSeconds:0.5};
+    assert.deepEqual(review(),[333/24,false]);
+    cards[1].duration=cards[1].narration[0].spokenSeconds=333/24-7;
+    assert.deepEqual(review(),[333/24,true]);
+    scene.exitTransition.transitionSeconds=0.501;
+    assert.deepEqual(review(),[332/24,false]);
+  }
+});

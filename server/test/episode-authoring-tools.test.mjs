@@ -649,3 +649,23 @@ test('glossary_read preserves legacy {} output and supports opt-in pattern queri
   await assert.rejects(()=>call('glossary_read',{topic:'deadpan_comedy'}),/section/);
   await assert.rejects(()=>call('glossary_read',{section:'patterns',topic:'unknown_topic'}),/Invalid enum value|invalid/i);
 });
+
+import {dialogueBoard,dialogueScript} from './workflow-fixture.mjs';
+
+test('compact camera batches preserve the one dialogue question in the requested scope',async t=>{
+  const {dir,episode}=fixture(t), board=dialogueBoard([['A'],['B']]);
+  const first=board.SCENES[0];
+  first.visual.character=['A','B'];
+  first.moments[0].visible='Her smile fades.';
+  writeFileSync(join(dir,'scenes.js'),dialogueScript(board));
+  const prepare=compact=>call('scene_camera_review',{episode,action:'prepare',compact,
+    items:board.SCENES.map(c=>({sceneNo:1,shotId:c.id}))});
+  const full=await prepare(false),short=await prepare(true);
+  for (const batch of [full,short]) {
+    const [first,other]=batch.results.map(r=>r.value);
+    assert.equal(first.advice.filter(a=>a.startsWith('dialogue_focus_review:')).length,1);
+    assert.ok(!other.advice?.some(a=>a.startsWith('dialogue_focus_review:')));
+    assert.ok(!first.unresolvedConflicts?.some(c=>c.code==='dialogue_focus_review'));
+  }
+  assert.equal(full.results[0].value.revision,short.results[0].value.revision);
+});

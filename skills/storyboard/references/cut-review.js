@@ -85,6 +85,8 @@ function cutEvidence(board) {
   return [cutPerformance(board),storyEntries(board).map(({s})=>retainedWindows(s))];
 }
 
+// Keep adjacency private. Transition receipts sign the original evidence.
+const breakBefore = new WeakSet();
 function boardUnits(board,cycles) {
   const groups=new Map(), cited=new Set();
   for (const c of cycles ?? []) {
@@ -101,7 +103,7 @@ function boardUnits(board,cycles) {
   const moments=require('./shot-moments.js');
   const language=board.STORY?.language;
   return storyEntries(board).filter(({s})=>narrative(s))
-    .map(({s,i})=>{
+    .map(({s,i},index,entries)=>{
       const scene=scenes.get(s.scene);
       const protectedBeat=s.type==='broll' || windows(s).some(m=>m?.requiresRead) ||
         moments.hasVisualCutConstraint(s.boundaryBefore?.keepCutReason) || scene?.videoDirection?.stagedAction ||
@@ -109,10 +111,13 @@ function boardUnits(board,cycles) {
       const inferredSeconds=Number.isFinite(s.duration) && s.duration>0
         ? s.duration
         : moments.reviewTiming(s,scene,language).seconds ?? undefined;
-      return {id:s.id,group:groups.get(s.id),cues:events.get(i+1) ?? [],info:s.shot?.info,
+      const unit={id:s.id,group:groups.get(s.id),cues:events.get(i+1) ?? [],info:s.shot?.info,
         lostWindow:retainedWindows(s).includes(false),
         outside:!protectedBeat && groups.has(s.id) && !cited.has(s.id),
         scene:protectedBeat ? undefined : s.scene,seconds:inferredSeconds,protectedBeat};
+      if (s.boundaryBefore?.kind==='time_cut' || moments.protectsVisualJoin(entries[index-1]?.s,s))
+        breakBefore.add(unit);
+      return unit;
     });
 }
 
@@ -133,7 +138,7 @@ function inspectCuts(units) {
     const lines=u.cues.filter(spoken);
     const previous=run.at(-1);
     const pairExceedsLimit=previous && Number.isFinite(previous.seconds) && Number.isFinite(u.seconds) && previous.seconds+u.seconds>14;
-    if (lines.length>1 || u.scene==null || previous && (previous.scene!==u.scene ||
+    if (breakBefore.has(u) || lines.length>1 || u.scene==null || previous && (previous.scene!==u.scene ||
         previous.group!==u.group || pairExceedsLimit)) flush();
     if (lines.length<=1 && u.scene!=null) run.push(u);
     const info=normalize(u.info);

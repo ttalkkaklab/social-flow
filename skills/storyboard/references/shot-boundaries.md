@@ -4,7 +4,7 @@ Run this authoring pass after `shot_dialogue` and again after camera/blocking or
 changes, before new shot images. It is part of writing, not a separate reviewer call,
 approval, score or execution gate. Requested `review-camera` adds an independent review.
 
-On a [version 2 shot-video board](scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. A cut between shots is the editor’s straight cut. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
+On a [version 2 shot-video board](scenes-schema.md#continuous-shots), one uninterrupted camera run is one shot. Count calls separately after checking any eligible H3 pairs. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. A cut between shots is the editor’s straight cut. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
 
 ## Contents
 
@@ -30,7 +30,9 @@ generation. A real time jump or new event can earn a cut in the same room.
 
 ## Compare the uninterrupted performance first
 
-Minimize calls at each continuous setup. For a chat-only shot proposal or pre-board outline before `scenes.js` exists, pipe the exact spoken lines, concurrent actions/reactions and any proposed cuts as JSON to `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/plan-shot-runs.js"` (with `--project <dir>` or `--episode <dir>` when known). Never map one shot per prop, startled face, speaker turn or bystander, and never guess a shot count by dividing total duration by an average clip length. Measure actual syllable-rate speech and overlapping action timing, check the active route's verified `maxSeconds` and voice capacity (or mark the route ceiling unverified against the 14 s board ceiling), and keep reactions, props and bystanders in the run while [the deciding change wins the frame](directing-grammar.md#the-deciding-change-wins-the-frame). A new state ID can describe the next pose at the same camera. Compare the actual camera endpoints and the place before requesting another call. Rehearse the performance without per-card padding, including any necessary silence and simultaneous gestures. Keep each run through 14 seconds inclusive or the lower route ceiling in one shot. Resolve `shot_merge_candidate` and review `fragmented_exchange_review` and `uniform_duration_guess` by keeping one opening and staging later changes as ordered reference images and action in the same prompt, or by naming what a necessary cut shows. A longer independent action or hold, or a change a shared frame hides, makes illegible or upstages, needs explicit timing or a concrete visual constraint in `boundaryBefore.keepCutReason`. Review `shot_run_review` separately when a presenter continues over different pictures. Preserve time jumps, deliberate reveals and supplied takes.
+Choose the views in which [the deciding change wins the frame](directing-grammar.md#the-deciding-change-wins-the-frame). Before a board exists, pipe the exact lines, actions and proposed cuts as JSON to `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/plan-shot-runs.js"` with `--project <dir>` or `--episode <dir>` when known. Compare `recommendedRuns` with the submitted boundaries. Time overlapping actions against their actual parents. Resolve `cut_overlap_review` by specifying the overlap and `cut_restage_required` by staging the protected view with its line and return. A provisional fit needs verification. Compare calls only after the performance, duration and combined voice capacity check out. The board ceiling is 14 s and the route may be shorter.
+
+Resolve `shot_merge_candidate` and inspect `fragmented_exchange_review` and `uniform_duration_guess`. A repeated pose or speaker change can stay on the same camera path. Preserve a necessary view with a concrete `boundaryBefore.keepCutReason`. Review `shot_run_review` separately for continuous presentation. Preserve time jumps, deliberate reveals and supplied takes.
 
 1. Read each complete scene's ordered speech and physical actions without its proposed
    shot breaks. Mark the discovery, decision or consequence that changes attention.
@@ -39,15 +41,15 @@ Minimize calls at each continuous setup. For a chat-only shot proposal or pre-bo
    It includes every join, not just suspected mistakes. `no` is a storage locator,
    not a stable id; use `id` for edits and `playbackPosition` for order. Missing or duplicate
    ids must be resolved before an id-addressed change. Review silent actions and readable
-   two-person exchanges too. In version 2 keep the same run together through a reply.
+   two-person exchanges too. Check the reaction before carrying a reply across the join.
 3. For each join compare three options: hold the current frame, motivate a move/reframe,
    or cut. Choose the simplest option that carries the whole performance. Do not replace
    every cut with a complicated camera move. State what the viewer must see that the
    current frame cannot convey, or the time/place change or verified generation limit.
-   Check [dialogue coverage](dialogue-coverage.md). Keep attributed lines, poses and changes of
-   shot size on one continuous route when it fits in 14 seconds. A reverse, time jump or
+   Check [dialogue coverage](dialogue-coverage.md). Test the actual crop at the trigger before
+   carrying the next line on the same camera path. A reverse, time jump or
    deliberate editorial reveal can earn a cut. State why in `boundaryBefore`. When timing
-   is unknown, stage the duration before confirming. Only legacy boards split by voice.
+   is unknown, stage the duration before confirming. Keep legacy speaker rules.
 4. Read `transitionOwner` for each boundary. At a scene boundary set the outgoing scene’s `exitTransition`. At a part boundary read its entryTransition; omitted entries join with a straight cut. Inside a generated take write the incoming shot’s `transitionCue` or its timed timeline.
    For separately assembled cards, set the join through `shot_icons.next` on the outgoing card. The tool stores it on the
    **following** shot. A plain cut needs no sentence. Any other join carries its reason in
@@ -121,7 +123,7 @@ keep a cut when its removal loses information, geography, performance or feasibl
 | A student introduces a report, then enters in the same locked view | Keep both sentences together. Add a guide when the entrance changes the composition. |
 | Refusal followed by a condition | Keep the entire answer unless the listener's response merits a cut. |
 | A long sentence in a held frame | Check the whole delivery, including pauses. If it exceeds 14 seconds, find a natural break without dropping words. |
-| Three consecutive lines with a visible realization | Keep the lines. Use a guide for the change of expression if needed. |
+| Three consecutive lines with a visible realization | Keep the lines. Compare the changing face with the strongest rival before deciding to hold or cut. |
 | Two people trade lines in a two-shot where the deciding change wins the frame | Keep the view. Verify both speakers, native voices and the visible response. |
 | Office dialogue split into paper, startled face, speaker, printed date and bystander (14 micro-shots, or "5 shots" guessed from a 45 s average) | Time the exact spoken lines and overlap concurrent reactions with `plan-shot-runs.js`, then check the active route's `maxSeconds` and voice slots. Keep the speaker, handed paper and background bystander (`bystanders` / `backgroundAction`) in continuous runs up to `min(14 s, route maxSeconds)`. If the listener's startled face carries the turn, hold it where it wins the frame. Use an insert or tight landing on the printed date when the text must be read (`requiresRead: true` + specific `keepCutReason`). Never divide 45 s by an average shot duration or enforce a shot-count quota. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |

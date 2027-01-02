@@ -5498,8 +5498,12 @@ window.STORYBOARD_READY = (async function () {
   var mergePlans = [];
   if (window.STRUCTURE !== undefined && window.STRUCTURE_CONTRACT)
     window.STRUCTURE_CONTRACT.guidedCheck(window).forEach(function (f) {
-      if (f.mergePlan) mergePlans.push(f.mergePlan);
-      flag(f.level === "bad" ? "bad" : "warn", f.where, f.what);
+      if (f.mergePlan) mergePlans.push(Object.assign({}, f.mergePlan, {provisional:true}));
+      var message = ['shot_merge_candidate','shot_run_review','fragmented_exchange_review'].includes(f.code)
+        ? f.code + ' · ' + (f.ids || [f.where]).join(' → ') +
+          '. Provisional editorial check. Compare the views and run storyboard_check for this episode before combining shots.'
+        : f.what;
+      flag(f.level === "bad" ? "bad" : "warn", f.where, message);
     });
   else if (window.STRUCTURE !== undefined)
     flag("bad", "structure", "Missing structure-contract.js — copy it beside scenes.js; without it the sequence → scene → shot rules are not checked");

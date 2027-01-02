@@ -665,7 +665,7 @@ function check(win, fmt, opts) {
 
   /* Sequence → scene → shot (structure-contract.js) — the same rules storyboard_apply refuses
      to write past. A board with no window.STRUCTURE only warns here: old boards still build. */
-  require('./structure-contract.js').guidedCheck(win, { draft }).forEach(f => {
+  require('./structure-contract.js').guidedCheck(win, { draft, joinContext:opts?.joinContext }).forEach(f => {
     if (f.level === 'bad') bad(f.where, f.what);
     else if (f.level === 'later') machine(f.where, f.what);
     else warn(f.where, f.what);
@@ -3086,7 +3086,8 @@ function main() {
 
   const draft = argv.indexOf('--draft') !== -1;
   const win = readScenes(scenesPath);
-  const executionProblems = require('./structure-contract.js').executionCheck(win);
+  const joinContext = require('./join-timing.js').joinTiming(win,scenesPath,die);
+  const executionProblems = require('./structure-contract.js').executionCheck(win,false,undefined,joinContext);
   const cycleAdvice = [];
   if (Array.isArray(win.SCENES) && win.SCENES.some(s => s && s.type !== 'outro')) {
     const dir = path.dirname(scenesPath);
@@ -3144,7 +3145,7 @@ function main() {
   // The episode's saved video selection (.work/model-settings.json beside storyboard/), as video_plan reads it.
   let snapshotVideo;
   try { snapshotVideo = JSON.parse(fs.readFileSync(path.join(path.dirname(scenesPath), '..', '.work', 'model-settings.json'), 'utf8')).config.models.video; } catch { /* none */ }
-  let findings = check(win, fmt, { draft, boardDir:path.dirname(scenesPath), policy: effectivePolicy, requireRenderPlan: true, snapshotVideo,
+  let findings = check(win, fmt, { draft, joinContext, boardDir:path.dirname(scenesPath), policy: effectivePolicy, requireRenderPlan: true, snapshotVideo,
                                      channelDir: profilePath ? path.dirname(profilePath) : null });
   require('./location-assets.js').check(win, path.dirname(scenesPath), {ready: !draft}).forEach(f => findings.push(f));
   require('../../channel/references/character-sheet.js').sourceErrors(win, path.dirname(scenesPath)).forEach(what =>
