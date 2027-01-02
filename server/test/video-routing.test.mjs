@@ -5361,6 +5361,41 @@ test('MiniMax H3 keeps astra_genai_scene by default and routes explicit text/ima
  ]);
 });
 
+test('shot-video v2 minimax-h3 explicit reference accepts bound [Storyboard camera] prompt and submits cameraAnchor guides with motion reference', async t => {
+ const { f, card, pics, dir, refresh } = await ballShot(t, { engine: 'astra-genai', model: 'minimax-h3', resolution: '576x1024', operation: 'reference' });
+ f.board.STORY.actionPolicyVersion = 1;
+ const motionDir = path.join(dir, 'motion');
+ fs.mkdirSync(motionDir, { recursive: true });
+ const motionClip = path.join(motionDir, 'dance-ref.mp4');
+ execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=64x64:d=2:r=24', '-pix_fmt', 'yuv420p', motionClip]);
+ card.duration = 5;
+ card.shot.cameraWork = {
+   technique: 'camera.dolly-out',
+   reason: 'Pull back to reveal the landing.',
+   cue: 'The ball rolls back across the floor',
+   target: 'The ball resting on the white line',
+   path: 'Steady pull-back from opening to landing',
+   end: 'Wide frame with the ball resting on the white line',
+   speed: 'steady',
+   amplitude: 'full',
+ };
+ pics[0].cameraAnchor = 'start';
+ pics[pics.length - 1].cameraAnchor = 'end';
+ refresh();
+ card.videoDirection = {
+   motionReferencePaths: ['motion/dance-ref.mp4'],
+   prompt: '[Storyboard camera] Camera cue: The ball rolls back across the floor. The camera steadily pulls back from The ball resting on the white line. Steady pull-back from opening to landing. Final composition: Wide frame with the ball resting on the white line [/Storyboard camera]\nOpen on {s0001.image}. Follow the motion in {dance-ref.motion}. The ball bounces once and settles on {s0001-guide-3.image}.',
+ };
+ f.save();
+ const plan = planVideo({ episode: f.episode, sceneNo: 1, part: 's0001', requestId: 'h3-v2-r2v', operation: 'reference', tool: 'astra_genai_reference', args: { reserveUsd: 0 } }, false);
+ assert.equal(plan.tool, 'astra_genai_reference');
+ assert.equal(plan.explicitOperation, 'reference');
+ assert.doesNotMatch(plan.args.prompt, /\[\/?Storyboard camera\]/);
+ assert.ok(plan.args.referenceVideoPaths.some(p => p.endsWith('motion/dance-ref.mp4')));
+ assert.ok(plan.args.referenceImagePaths.some(p => p.endsWith('pose-2.png')));
+ assert.ok(plan.args.referenceImagePaths.some(p => p.endsWith('opening.png')));
+});
+
 test('storyboard H3 continuation resolves previousShotId receipt, enforces 102..323 grid, rejects trimmed edit.out, and emits h3_extend_available advice', t => {
  const f = fixture(t, { engine: 'astra-genai', model: 'minimax-h3', resolution: '544x960', operation: 'reference' });
  const boardDir = path.join(f.episode, 'storyboard');

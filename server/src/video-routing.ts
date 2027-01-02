@@ -2667,6 +2667,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool, explicitH3O
     { bindDialogue:bindTurns, bindOpening, suffix:silentSuffix, guideMode, guideLimit,
       orderedGuides:tool === 'seedance_reference' && guideLimit ? {adapter:'seedance',limit:guideLimit} :
         tool === 'gemini_omni_reference' ? {adapter:'gemini-omni',limit:OMNI_IMAGES} :
+        tool === 'astra_genai_reference' && adapterPicSlots ? {adapter:'astra-genai',limit:adapterPicSlots} :
         (tool === 'muse_reference' || tool === 'muse_extend') && adapterPicSlots ? {adapter:'muse',limit:adapterPicSlots} :
         (tool === 'wan_reference' || tool === 'wan_edit') && adapterPicSlots ? {adapter:'wan',limit:adapterPicSlots} :
         tool === 'kling_reference' && adapterPicSlots ? {adapter:'kling',limit:adapterPicSlots} : undefined,
@@ -2929,8 +2930,10 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool, explicitH3O
       ? sceneCastProse('', listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     // A line or sentence the planner's own prompt carries is one this model's prompt is expected to carry.
     const carried = (text?: string) => Boolean(text && composed.includes(text));
+    const continuous = shotComposition().composed(context.board);
     const sourceSound = load('../../skills/_shared/music-spotting.js').sourceMusicDirection(context.board,context.sceneNo);
     let template = withOpeningSoundCues(input.prompt!, cueCards);
+    if (continuous) template = template.replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '');
     if (sourceSound && !template.includes(sourceSound)) template += '\n' + sourceSound;
     const resolved = resolveScenePrompt(template, promptSlots, {composed, strictReferences:Boolean(input.wholeScene || boardPrompt), header:openingPrompt('', positions),
       limit:promptLimit, schemaLimit:videoPromptLimit(tool),
@@ -2951,7 +2954,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool, explicitH3O
       (allDeliveriesNative ? lines : lines.filter(line => line.delivery !== 'voiceover'))
         .map(line=>({...line,inlineCue:line.acting?.direction?.trim()})),
       Array.from(sceneCast,([speaker,name]) => ({speaker,name})), scenePromptTemplate(validationText(composed),promptSlots,'',script).promptTemplate,
-      ['reference_voice','model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
+      ['reference_voice','model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), continuous, continuous);
     promptIssues = resolved.issues;
     // The adapter validates the author's text as it would its own, then the header is put ahead of it below.
     const roles = (imageBindings ?? []).filter(ref => ref.submitted).flatMap((ref, index) => {

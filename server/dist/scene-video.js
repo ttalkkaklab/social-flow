@@ -220,9 +220,10 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         (image.role !== 'start' || openingFrames?.mode !== 'reference' || openingFrames.storyboardKeyframes?.length ||
             members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
     if (options.orderedGuides && !usesEndpoints) {
-        const cuboid = scene.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4'));
+        const guided = Boolean(scene.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4')) ||
+            (options.orderedGuides.adapter === 'astra-genai' && (scene.actionGuides?.length || scene.motionReferencePaths?.length)));
         const candidates = members.flatMap((member, index) => (member.visual?.guideFrames ?? []).flatMap((frame, order) => {
-            if (!frame.path || (cuboid && !frame.required && !frame.cameraAnchor) || (!cuboid &&
+            if (!frame.path || (guided && !frame.required && !frame.cameraAnchor) || (!guided &&
                 (scene.actionKind || board?.STORY?.actionPolicyVersion) &&
                 !frame.triggers.includes('opening')))
                 return [];

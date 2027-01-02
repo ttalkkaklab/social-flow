@@ -117196,9 +117196,9 @@ function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCovera
   const openingFrames = members[0]?.visual?.frames;
   const usesEndpoints = options.referenceOnlyGuides && images.some((image2) => temporal(image2) && (image2.role !== "start" || openingFrames?.mode !== "reference" || openingFrames.storyboardKeyframes?.length || members[0]?.timeline?.images?.some((pin) => pin.role === "start")));
   if (options.orderedGuides && !usesEndpoints) {
-    const cuboid = scene.motionReferencePaths?.some((file3) => file3.endsWith("-cuboid.mp4"));
+    const guided2 = Boolean(scene.motionReferencePaths?.some((file3) => file3.endsWith("-cuboid.mp4")) || options.orderedGuides.adapter === "astra-genai" && (scene.actionGuides?.length || scene.motionReferencePaths?.length));
     const candidates = members.flatMap((member, index2) => (member.visual?.guideFrames ?? []).flatMap((frame2, order) => {
-      if (!frame2.path || cuboid && !frame2.required && !frame2.cameraAnchor || !cuboid && (scene.actionKind || board?.STORY?.actionPolicyVersion) && !frame2.triggers.includes("opening")) return [];
+      if (!frame2.path || guided2 && !frame2.required && !frame2.cameraAnchor || !guided2 && (scene.actionKind || board?.STORY?.actionPolicyVersion) && !frame2.triggers.includes("opening")) return [];
       const file3 = path32.resolve(episode, "storyboard", frame2.path);
       return statSync30(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index: index2, order, frame: frame2, relativePath: frame2.path, file: realpathSync19(file3) }] : [];
     }));
@@ -125081,7 +125081,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool, exp
       suffix: silentSuffix,
       guideMode,
       guideLimit,
-      orderedGuides: tool2 === "seedance_reference" && guideLimit ? { adapter: "seedance", limit: guideLimit } : tool2 === "gemini_omni_reference" ? { adapter: "gemini-omni", limit: OMNI_IMAGES } : (tool2 === "muse_reference" || tool2 === "muse_extend") && adapterPicSlots ? { adapter: "muse", limit: adapterPicSlots } : (tool2 === "wan_reference" || tool2 === "wan_edit") && adapterPicSlots ? { adapter: "wan", limit: adapterPicSlots } : tool2 === "kling_reference" && adapterPicSlots ? { adapter: "kling", limit: adapterPicSlots } : void 0,
+      orderedGuides: tool2 === "seedance_reference" && guideLimit ? { adapter: "seedance", limit: guideLimit } : tool2 === "gemini_omni_reference" ? { adapter: "gemini-omni", limit: OMNI_IMAGES } : tool2 === "astra_genai_reference" && adapterPicSlots ? { adapter: "astra-genai", limit: adapterPicSlots } : (tool2 === "muse_reference" || tool2 === "muse_extend") && adapterPicSlots ? { adapter: "muse", limit: adapterPicSlots } : (tool2 === "wan_reference" || tool2 === "wan_edit") && adapterPicSlots ? { adapter: "wan", limit: adapterPicSlots } : tool2 === "kling_reference" && adapterPicSlots ? { adapter: "kling", limit: adapterPicSlots } : void 0,
       sceneMode: Boolean(sceneTool),
       fitStep,
       nativeAllDeliveries: allDeliveriesNative,
@@ -125352,8 +125352,10 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool, exp
     const listed = openingPositionsSchema.safeParse(voice.args.openingPositions);
     const positions = !listed.success ? void 0 : sceneRequest?.modelPacedCuts && voice.voiceContinuity?.speakers.length ? sceneCastProse("", listed.data, voice.voiceContinuity.speakers).positions : listed.data;
     const carried = (text8) => Boolean(text8 && composed2.includes(text8));
+    const continuous = shotComposition().composed(context3.board);
     const sourceSound = load25("../../skills/_shared/music-spotting.js").sourceMusicDirection(context3.board, context3.sceneNo);
     let template = withOpeningSoundCues(input2.prompt, cueCards);
+    if (continuous) template = template.replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "");
     if (sourceSound && !template.includes(sourceSound)) template += "\n" + sourceSound;
     const resolved = resolveScenePrompt(template, promptSlots, {
       composed: composed2,
@@ -125378,8 +125380,8 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool, exp
       Array.from(sceneCast, ([speaker, name2]) => ({ speaker, name: name2 })),
       scenePromptTemplate(validationText(composed2), promptSlots, "", script).promptTemplate,
       ["reference_voice", "model_generated"].includes(voice.voiceContinuity?.strategy ?? ""),
-      false,
-      shotComposition().composed(context3.board)
+      continuous,
+      continuous
     );
     promptIssues = resolved.issues;
     const roles = (imageBindings ?? []).filter((ref2) => ref2.submitted).flatMap((ref2, index3) => {
