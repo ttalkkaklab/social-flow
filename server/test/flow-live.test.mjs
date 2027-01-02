@@ -122,6 +122,12 @@ test('a Flow image follows its own pending tile across reordering and rejects co
   rows[0].isConnected=false;
   notify();
   assert.equal(await detached,null);
+  const castTile=tile('강찬휘 '+prompt);
+  rows=[castTile,tile(prompt+' extra')];
+  const castWaiting=imageResult(['강찬휘 (owner) '+prompt,'강찬휘 '+prompt,prompt]);
+  castTile.id=randomUUID();
+  notify();
+  assert.equal(await castWaiting,castTile.id);
 });
 
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
@@ -300,8 +306,8 @@ test('conditional activation rejects stale text, changed price and lost focus be
   tiles=[];
   const get=doc.querySelector;
   let quote='0 크레딧';
-  doc.querySelector=q=>q.includes('g1_ai_credit_menu')?{innerText:quote}:q.includes('비율: 16:9')?{}:get(q);
-  const image={...guard,imageAspect:'16:9',imagePrompt:text,credits:0,revision:null};
+  doc.querySelector=q=>q.includes('g1_ai_credit_menu')?{innerText:quote}:q.includes('비율: 16:9')?{}:q.includes('모델 제품군 선택')?{innerText:'🍌 Nano Banana 3\n2K'}:get(q);
+  const image={...guard,model:'Nano Banana 3',imageAspect:'16:9',imagePrompt:text,credits:0,revision:null};
   assert.equal(editorBoundary(image),false); // conflicting visible price
   doc.body.innerText='';
   assert.equal(typeof editorBoundary(image),'string');
