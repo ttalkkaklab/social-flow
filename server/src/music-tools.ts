@@ -1,5 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { toMcpJsonSchema } from './tool-define.js';
 import { stableAudioSchema } from './stable-audio-mlx.js';
 import { lyriaSongSchema } from './music-song-client.js';
 
@@ -46,11 +46,11 @@ export const MUSIC_TOOLS: Tool[] = [
     }, required: ['directory', 'requestId'] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: 'music_stable_audio_generate', title: 'Generate local Stable Audio music',
     description: 'Render a stereo 44.1 kHz WAV with the installed Medium model and SAME-L decoder. Describe the music in prompt, or edit a source clip with initAudioPath and inpaintRange. Returns the file path, measured duration and seed. Use MiniMax Music 3 for sung lyrics.',
-    inputSchema: zodToJsonSchema(stableAudioSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+    inputSchema: toMcpJsonSchema(stableAudioSchema, 'music_stable_audio_generate'),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
   { name: 'music_generate_song', title: 'Generate a Lyria song',
     description: 'Generate or edit music with Google Lyria 4, 3.5 or Clip. Korean lyrics belong in lyrics; musical directions belong in prompt. Lyria 4 (48 kHz, ~45s–5m, Paid Tier) supports WAV output (responseFormat:"wav"), one purely instrumental WAV/MP3 reference (refAudioPath, 3–307s) and multi-turn editing (previousInteractionId). Clip is fixed 30s MP3; 3.5 is up to ~3m. Returns local audio, model, provider ID and generated text.',
-    inputSchema: zodToJsonSchema(lyriaSongSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+    inputSchema: toMcpJsonSchema(lyriaSongSchema, 'music_generate_song'),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: 'music_elevenlabs_generate', title: 'Generate Eleven Music',
     description: 'Generate music using the official ElevenLabs API from prompt OR compositionPlan. Returns local MP3 and song ID. Do NOT use for spoken dialogue — use tts_elevenlabs_generate. Length and forceInstrumental apply only to prompt; seed applies only to plan. Plan styles must be English; lyrics are in chunk text. Configured production uses music_plan. Audio-reference/inpainting chunks are not supported by this adapter.',

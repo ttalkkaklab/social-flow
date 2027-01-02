@@ -45,13 +45,15 @@ describe('tool surface', () => {
     assert.equal(byName.size, TOOLS.length, 'duplicate tool name');
   });
 
-  // The host API reads JSON Schema 2020-12 and drops a tool whose bound is a boolean:
-  // astra_genai_msr, astra_genai_img2video and shot_prompt were lost that way on 2026-11-24.
-  it('numeric bounds are numbers', () => {
+  // The host API reads JSON Schema 2020-12 and drops a tool whose bound is a boolean or whose
+  // tuple uses Draft-07 array-form `items` instead of `prefixItems` (story_scene and storyboard_scene
+  // were dropped via lightingSpec.motivatedSources[].worldPosition).
+  it('numeric bounds are numbers and tuples use prefixItems', () => {
     const walk = (node, where) => {
       if (!node || typeof node !== 'object') return;
       for (const [key, value] of Object.entries(node)) {
         if (key === 'exclusiveMinimum' || key === 'exclusiveMaximum') assert.equal(typeof value, 'number', where);
+        if (key === 'items') assert.equal(Array.isArray(value), false, `${where}.items must be a single schema (use prefixItems for tuples)`);
         walk(value, where + '.' + key);
       }
     };

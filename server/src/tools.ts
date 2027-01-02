@@ -909,10 +909,7 @@ const THREADS_SEARCH_OUTPUT: OutputSchema = {
 };
 
 // Keep tool discovery available even when an install has lost its reference tree.
-const toInlineSchema = (schema: z.ZodTypeAny) => {
-  const { $schema: _ignored, ...rest } = zodToJsonSchema(schema, { $refStrategy: 'none' }) as Record<string, unknown>;
-  return rest;
-};
+const toInlineSchema = (schema: z.ZodTypeAny) => batchVariant(schema);
 const compositionInput = (() => {
   try { return { type: 'object', additionalProperties: true, description: 'Screen placement, eye height, headroom, look room and lead room. Use the cast ID for subject. For intentional short-siding, set mode:"intentional", position:"far-left"|"far-right", lookRoom:"none" and reason. Omit when view and crop already settle it.',
     properties: storyboardContract().COMPOSITION_SCHEMA.properties }; }
