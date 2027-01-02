@@ -126,3 +126,46 @@ test('FAQ drafting checks the same source grounds before a body can enter prefli
   assert.deepEqual(result, [{questions:['What temperature?'],answer:'Brew at 70 degrees.'}]);
   assert.deepEqual(replies, []);
 });
+
+test('loadCharacter includes confirmed speech, preserves config.persona override of personality, and omits story spoilers', async t => {
+  const { loadCharacter } = await import('../dist/live-character.js');
+  const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const project = mkdtempSync(join(tmpdir(), 'live-persona-'));
+  t.after(() => rmSync(project, { recursive: true, force: true }));
+  mkdirSync(join(project, '.social-flow'), { recursive: true });
+  writeFileSync(join(project, '.social-flow/models.json'), JSON.stringify({ languages: { speech: 'ko' } }));
+  const charDir = join(project, 'data/demo/assets/characters/host');
+  mkdirSync(charDir, { recursive: true });
+  writeFileSync(join(charDir, 'face.png'), 'png');
+  writeFileSync(join(charDir, 'panels.json'), JSON.stringify({ panels: { face: { file: 'face.png' } } }));
+  const identity = {
+    character: {
+      schemaVersion: 1,
+      version: 1,
+      identity: { role: { status: 'confirmed', value: 'late-night DJ' } },
+      personality: { traits: { status: 'confirmed', value: ['calm', 'observant'] } },
+      speech: {
+        register: { status: 'confirmed', value: '친근한 반말' },
+        avoid: { status: 'confirmed', value: ['과장된 감탄사'] }
+      },
+      story: { arc: { status: 'confirmed', value: 'EP.09 leaves the station secretly' } }
+    },
+    tts: null
+  };
+  writeFileSync(join(charDir, 'identity.md'), '# Host\n\n```json\n' + JSON.stringify(identity) + '\n```\n');
+
+  const base = { project, channel: 'demo', character: 'host', panel: 'face', opening: '안녕', chatModel: 'local', idleVideos: [], hostLines: [], reactions: [], maxConcurrentVideos: 3, tiktokChat: 'stdin' };
+  const fromSheet = loadCharacter(base, 'standby');
+  assert.match(fromSheet.persona, /친근한 반말/);
+  assert.match(fromSheet.persona, /과장된 감탄사/);
+  assert.match(fromSheet.persona, /observant/);
+  assert.doesNotMatch(fromSheet.persona, /EP\.09/);
+
+  const overridden = loadCharacter({ ...base, persona: 'special guest mood' }, 'standby');
+  assert.match(overridden.persona, /친근한 반말/);
+  assert.match(overridden.persona, /special guest mood/);
+  assert.doesNotMatch(overridden.persona, /observant/);
+  assert.doesNotMatch(overridden.persona, /EP\.09/);
+});
