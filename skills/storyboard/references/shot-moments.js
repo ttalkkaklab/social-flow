@@ -398,11 +398,14 @@ const hasVisualCutConstraint = words => text(words) && VISUAL_CUT_CONSTRAINT.tes
 
 // Deletion review uses the older, broader predicate above. A join needs an
 // affirmative loss. A staging instruction alone cannot establish that loss.
-function joinLoss(words, subject) {
+function joinLoss(words, subjectLoss) {
   return text(words) && words.split(/[.!?;\n]|\bbut\b/i).some(clause => {
-    if (subject && !subject.test(clause)) return false;
     if (/\b(?:nothing|neither|never|no|not)\b|(?<!ca)n['’]t\b|(?:가리|가려지|묻히|밀리)지\s*않/iu.test(clause)) return false;
-    return hasVisualCutConstraint(clause.replace(/\b(?:blocking|behind the)\b/gi,' ')) ||
+    // "Blocking her eyes" names a loss. Only strip generic staging terms
+    // when the caller has no specific object to check.
+    if (subjectLoss) return subjectLoss.test(clause);
+    return hasVisualCutConstraint(clause.replace(/\b(?:blocking|behind the)\b|가리[키킨켜켰킬킵]/giu,' ')) ||
+      coveredFace.test(clause) ||
       /(?:눈빛|시선|미소|표정|얼굴|변화).{0,80}(?:묻히|묻힌|묻혀|놓친|놓치)/u.test(clause);
   });
 }
@@ -411,10 +414,18 @@ const requiredView = m => !!(m?.requiresRead || m?.pictureNeed === 'required' &&
 const facialRead = /(?:눈빛|눈물|시선|미소|표정|얼굴|\b(?:face|eyes?|gaze|smile\w*|expression|flinch\w*|tears?)\b)/iu;
 // The ordinary cut reason is weaker evidence than keepCutReason. Require
 // the loss to affect the face itself, not a ring held below a visible face.
+const hidesView = /\b(?:hid(?:e|es|den|ing)?|(?:block|conceal|obstruct)(?:s|ed|ing)?|(?:occlud|upstag)(?:e|es|ed|ing)|(?:cannot|can['’]t) (?:see|show|read))/iu;
+const hiddenView = /(?:hidden|blocked|concealed|occluded|obstructed|upstaged)\b/iu;
+const viewState = /(?:(?:is|are|was|were)(?: being)?|would be|(?:has|have|had|would have) been|stays?|remains?|gets?)\s+/iu;
+const coveredFace = /(?:눈빛|눈물|시선|미소|표정|얼굴)(?:이|가|을|를|은|는)?\s*(?:\S+에\s*)?(?:가[려렸린릴림립]|가리(?![키킨켜켰킬킵])|묻히|묻혀|묻힌|밀리|밀린|보이지 않|안 보이)/u;
 const facialLoss = new RegExp([
-  String.raw`\b(?:hides?|blocks?|conceals?|occludes?|obstructs?|upstages?|(?:cannot|can't) (?:see|show|read))\s+(?:(?:his|her|their|the|a|an|[\p{L}-]+['’]s|changing|startled|hopeful|embarrassed)\s+){0,3}` + facialRead.source,
-  facialRead.source + String.raw`\s+(?:(?:is|are|would be|stays?|remains?|gets?)\s+)?(?:hidden|blocked|concealed|occluded|obstructed|upstaged|out of (?:view|frame|sight)|too (?:small|far|distant)|smaller than|loses? to|cannot be (?:seen|read|shown))\b`,
-  String.raw`(?:눈빛|눈물|시선|미소|표정|얼굴)(?:이|가|을|를|은|는)?\s*(?:\S+에\s*)?(?:가려|가리|묻히|묻혀|묻힌|밀리|밀린|보이지 않|안 보이)`,
+  hidesView.source + String.raw`\s+(?:(?:his|her|their|the|a|an|[\p{L}-]+['’]s|changing|startled|hopeful|embarrassed)\s+){0,3}` + facialRead.source,
+  facialRead.source + /\s+/.source + viewState.source + hiddenView.source,
+  // Allow "face blocked by his hand" while excluding "face blocked the ring".
+  facialRead.source + /,?\s+/.source + hiddenView.source + /(?=\s*(?:$|,)|\s+(?:by|behind|from|in|at|when|while|as|during)\b)/.source,
+  facialRead.source + /\s+/.source + '(?:' + viewState.source + ')?' +
+    /(?:out of (?:view|frame|sight)|too (?:small|far|distant)|smaller than|loses? to|cannot be (?:seen|read|shown))\b/.source,
+  coveredFace.source,
 ].join('|'),'iu');
 function visualBoundary(card) {
   const role = card?.shot?.cutRole ?? card?.cutRole ?? card?.role;

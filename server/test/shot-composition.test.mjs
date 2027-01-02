@@ -767,11 +767,21 @@ test('one planned insert keeps both joins, while a required listener keeps only 
   assert.deepEqual(joins().map(f=>f.where),[end.id]);
   mid.moments.push({id:'ring',visible:'A ring on her thumb.',requiresRead:true});
   assert.deepEqual(joins().map(f=>f.where),[end.id]);
-  mid.boundaryBefore.reason='Her smile is hidden by his shoulder.';
-  assert.deepEqual(joins().map(f=>f.where),[end.id]);
+  for (const reason of ['Her smile is hidden by his shoulder.', 'His shoulder is hiding her face.',
+    'His shoulder would have hidden her face.', 'A sleeve concealed her eyes.',
+    'His shoulder is occluding her smile.', 'The box obstructed her face.',
+    'The waving hand was upstaging her expression.', 'The sleeve is blocking her eyes.',
+    'Her eyes were being blocked by his sleeve.', 'Her eyes blocked by his sleeve.',
+    '앞사람 어깨가 아이의 얼굴을 가린다.', '치켜든 손이 아이의 표정을 가렸다.']) {
+    mid.boundaryBefore.reason=reason;
+    assert.deepEqual(joins().map(f=>f.where),[end.id],reason);
+  }
   for (const reason of ['She waits behind the counter.','Keep the blocking simple.','Nothing is hidden.',
     'Her face is fully visible. The sleeve hides a ring.', 'Her face remains visible while his sleeve hides a ring.',
-    'His sleeve hides the ring below her face.']) {
+    'His shoulder is not hiding her face.', 'He would never have hidden her face.',
+    '어깨가 얼굴을 가리지 않는다.', '얼굴은 보이고 손이 반지를 가린다.', '그녀의 얼굴을 가리킨다.',
+    'His sleeve is hiding a ring below her face.', 'Her face remains visible while his sleeve is blocking a ring.',
+    'His face blocked the ring.', 'His face concealed her hand.', 'His sleeve hides the ring below her face.']) {
     mid.boundaryBefore.reason=reason;
     assert.ok(joins().some(f=>f.where===mid.id),reason);
   }

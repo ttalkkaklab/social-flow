@@ -108,7 +108,10 @@ test('duration and voice precedence never move an earned reverse or time cut int
   assert.deepEqual(ids(propose([a,b,c],[owner('a'),face])),[['a'],['b','c']]);
   const listener={...owner('b'),summary:'The listener’s eyes widen.',requiresRead:true,boundaryBefore:face.boundaryBefore};
   const speechOver=[speech('a','A',4),speech('b','B',3,'off_screen')];
-  assert.deepEqual(ids(propose(speechOver,[owner('a'),listener],8)),[['a'],['b']]);
+  for (const reason of [reverse.keepCutReason,'His shoulder is hiding her face.','His shoulder would have hidden her face.']) {
+    listener.boundaryBefore.reason=reason;
+    assert.deepEqual(ids(propose(speechOver,[owner('a'),listener],8)),[['a'],['b']],reason);
+  }
   for (const reason of ['Keep the blocking simple.', 'She waits behind the counter.','Nothing is hidden.','The shoulder does not hide her face.']) {
     face.boundaryBefore.reason=reason;
     assert.deepEqual(ids(propose([a,b,c],[owner('a'),face])),[['a','b','c']],reason);
@@ -212,6 +215,7 @@ test('exact ceilings, unknown action lengths and consecutive alternatives are in
   assert.equal(propose([{kind:'action',text:'She waits.',requiresRead:true}]).status,'review_cuts');
   const shot=keepCutReason=>({...owner('b'),keepCutReason});
   assert.equal(ids(propose([a,b],[owner('a'),shot('엘리아의 눈빛 변화가 두 사람 사이를 흔드는 목걸이에 묻힌다.')])).length,2);
+  assert.equal(ids(propose([a,b],[owner('a'),shot('앞사람 어깨가 아이의 얼굴을 가린다.')])).length,2);
   const unknown=propose([a,b],[owner('a'),shot('La mirada desaparece detrás del hombro.')]);
   assert.equal(unknown.status,'review_cuts');
   assert.match(unknown.proposedEvaluation.joins[0].suggestion,/proposed view/);
