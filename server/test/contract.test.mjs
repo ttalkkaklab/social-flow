@@ -58,6 +58,15 @@ describe('tool surface', () => {
     for (const tool of TOOLS) walk(tool.inputSchema, tool.name);
   });
 
+  // Host MCP loaders (such as Antigravity CLI) silently drop tools whose serialized inputSchema
+  // exceeds 32 KiB: story_scene, storyboard_scene and storyboard_apply were omitted until compacted.
+  it('input schemas stay within 32 KiB', () => {
+    for (const tool of TOOLS) {
+      const bytes = Buffer.byteLength(JSON.stringify(tool.inputSchema), 'utf8');
+      assert.ok(bytes <= 32768, `${tool.name}.inputSchema is ${bytes} bytes (> 32768)`);
+    }
+  });
+
   // The model picks a tool by its description. Two tools with the same text leave it a coin
   // toss — acting_review, tts_review_acting and tts_review_final shared one until 0.118.3.
   it('descriptions are unique', () => {
