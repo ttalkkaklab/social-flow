@@ -80,7 +80,7 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
 
 interface TimelineOptions {
   namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
-  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'|'gemini-omni'|'muse'|'wan'|'kling'}; referenceOnlyGuides?:boolean;
+  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'|'gemini-omni'|'muse'|'wan'|'kling'|'astra-genai'}; referenceOnlyGuides?:boolean;
   concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
   /** Amplitude words of the selected model for a micro camera move. */
   cameraWording?:string;
@@ -236,9 +236,10 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     (image.role !== 'start' || openingFrames?.mode !== 'reference' || openingFrames.storyboardKeyframes?.length ||
       members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
   if (options.orderedGuides && !usesEndpoints) {
-    const cuboid = scene.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4'));
+    const guided = Boolean(scene.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4')) ||
+      (options.orderedGuides.adapter === 'astra-genai' && (scene.actionGuides?.length || scene.motionReferencePaths?.length)));
     const candidates = members.flatMap((member,index) => (member.visual?.guideFrames ?? []).flatMap((frame,order) => {
-      if (!frame.path || (cuboid && !frame.required && !frame.cameraAnchor) || (!cuboid &&
+      if (!frame.path || (guided && !frame.required && !frame.cameraAnchor) || (!guided &&
           (scene.actionKind || (board?.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion) &&
           !frame.triggers.includes('opening'))) return [];
       const file = path.resolve(episode,'storyboard',frame.path);
