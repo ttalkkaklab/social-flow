@@ -408,7 +408,14 @@ function joinLoss(words, subject) {
 }
 
 const requiredView = m => !!(m?.requiresRead || m?.pictureNeed === 'required' && m.readWindow);
-const facialRead = /눈빛|눈물|시선|미소|표정|얼굴|\b(?:face|eyes?|gaze|smile\w*|expression|flinch\w*|tears?)\b/iu;
+const facialRead = /(?:눈빛|눈물|시선|미소|표정|얼굴|\b(?:face|eyes?|gaze|smile\w*|expression|flinch\w*|tears?)\b)/iu;
+// The ordinary cut reason is weaker evidence than keepCutReason. Require
+// the loss to affect the face itself, not a ring held below a visible face.
+const facialLoss = new RegExp([
+  String.raw`\b(?:hides?|blocks?|conceals?|occludes?|obstructs?|upstages?|(?:cannot|can't) (?:see|show|read))\s+(?:(?:his|her|their|the|a|an|[\p{L}-]+['’]s|changing|startled|hopeful|embarrassed)\s+){0,3}` + facialRead.source,
+  facialRead.source + String.raw`\s+(?:(?:is|are|would be|stays?|remains?|gets?)\s+)?(?:hidden|blocked|concealed|occluded|obstructed|upstaged|out of (?:view|frame|sight)|too (?:small|far|distant)|smaller than|loses? to|cannot be (?:seen|read|shown))\b`,
+  String.raw`(?:눈빛|눈물|시선|미소|표정|얼굴)(?:이|가|을|를|은|는)?\s*(?:\S+에\s*)?(?:가려|가리|묻히|묻혀|묻힌|밀리|밀린|보이지 않|안 보이)`,
+].join('|'),'iu');
 function visualBoundary(card) {
   const role = card?.shot?.cutRole ?? card?.cutRole ?? card?.role;
   const reason = card?.boundaryBefore?.reason ?? card?.reason;
@@ -416,7 +423,7 @@ function visualBoundary(card) {
   const first = card?.moments?.[0];
   const listener = (first ? requiredView(first) && facialRead.test([first.visible,first.actionCue?.response].join(' '))
     : requiredView(card) && (role === 'reaction' || facialRead.test([card.visible,card.summary,card.actionCue?.response].join(' ')))) &&
-    joinLoss(reason, facialRead);
+    joinLoss(reason, facialLoss);
   const isolated = (role === 'insert' || role === 'detail') &&
     (loss || requiredView(card) || !!card.moments?.some(requiredView) ||
       [reason,card.shot?.why,card.shot?.info].some(words=>joinLoss(words)));
@@ -588,7 +595,10 @@ function joinAssessment(cards,timings=[],context) {
   const changedTool=tools.size>1 || verified && tools.size && !tools.has(exact.tool);
   if (changedTool && !verified) return separate;
   const validCap=n=>Number.isFinite(n) && n>0;
-  const limit=Math.min(LIMIT,...(verified ? [exact.maxSeconds] : rows.map(r=>r.maxSeconds).filter(validCap)));
+  // An exact same-scene projection already includes its outgoing handle.
+  // Across scenes carry the final take's handle once, never the earlier ones.
+  const closingCaps=matches.at(-1).map(r=>r.joinMaxSeconds).filter(n=>Number.isFinite(n) && n>=0);
+  const limit=Math.min(LIMIT,...(verified ? [exact.maxSeconds] : [...rows.map(r=>r.maxSeconds).filter(validCap),...closingCaps]));
   const lines=cards.map(c=>(c.narration ?? []).filter(l=>text(l?.tts)));
   if (!lines.some(group=>group.length)) return {limit,provisional:false};
   const usable=matches.every(list=>list.length && list.every(t=>validCap(t.maxSeconds) &&

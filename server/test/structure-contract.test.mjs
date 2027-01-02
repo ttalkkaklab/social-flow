@@ -158,6 +158,7 @@ test('composition supports far-edge positions, eye-line ownership, and intention
 });
 
 import {dialogueBoard} from './workflow-fixture.mjs';
+import {sceneTimingContext} from '../dist/timing-check.js';
 
 test('two scenes may describe one event even when a detail or listener needs a second view',()=>{
   const board=dialogueBoard([['A'],['B']]);
@@ -205,4 +206,21 @@ test('a scoped scene review honors earlier reservations across single-shot scene
     [['shot_merge_candidate','scene 2'],['scene_boundary_review','scene 3']]);
   rows[0].maxSeconds=5;
   assert.deepEqual(scoped(3),['scene 3']);
+
+  for (const card of board.SCENES) card.duration=card.narration[0].spokenSeconds=7;
+  const [a,b,c]=board.STRUCTURE.scenes;
+  a.exitTransition={transition:'cut'};
+  b.exitTransition={transition:'dissolve',transitionSeconds:0.5};
+  c.exitTransition={transition:'end'};
+  const check=()=>{
+    const ctx=sceneTimingContext(board,'.');
+    assert.deepEqual(ctx.rows.map(r=>r.maxSeconds),[345/24,345/24,345/24]);
+    assert.equal(ctx.rows[1].joinMaxSeconds,333/24);
+    const result=structure.sceneBoundaryFindings(board,ctx.rows,ctx);
+    assert.deepEqual(result,structure.sceneBoundaryFindings(board,ctx.rows));
+    return result.filter(f=>f.code==='shot_merge_candidate').map(f=>f.where);
+  };
+  assert.deepEqual(check(),[]);
+  board.SCENES[1].duration=board.SCENES[1].narration[0].spokenSeconds=333/24-7;
+  assert.deepEqual(check(),['scene 2']);
 });

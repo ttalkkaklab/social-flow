@@ -102780,7 +102780,7 @@ function joinResolver(board, projected, snapshot2, nativeSpeech, selectionError)
       const h3Extend = !!candidate2.owner.videoDirection?.continuation || slots.some((v) => v.continuation);
       let { maxSeconds } = assessVideoDuration(tool2, { ...args, h3Extend });
       if (maxSeconds && tool2 === "astra_genai_scene" && selection2.model === "minimax-h3") {
-        maxSeconds -= Math.ceil(exitHandleSeconds(candidate2.owner) * fps2) / fps2;
+        maxSeconds = joinBudget(maxSeconds, exitHandleSeconds(candidate2.owner), fps2);
         if (maxSeconds <= 0) return conflict("The outgoing transition consumes the available frames.");
       }
       const facts = { shotIds, tool: tool2, operation: route2.operation, fps: fps2, maxSeconds, joinVoice };
@@ -102928,7 +102928,20 @@ function sceneTimingContext(board, episode, only) {
         else if (cards.some((card) => suppliedFootage(card))) status = "mixed_media";
         else if (["astra-genai-desktop", LOCAL_DESKTOP_ENGINE2].includes(selection2.engine)) status = "limits_unknown";
       }
-      return [{ ...base5, knownSeconds: Number(need.toFixed(9)), engine: selection2.engine, model: selection2.model, resolution: selection2.resolution, fps: fps2, tool: tool2, status, maxSeconds: fit.maxSeconds, ...joinVoice && { joinVoice }, finding: finding2 }];
+      return [{
+        ...base5,
+        knownSeconds: Number(need.toFixed(9)),
+        engine: selection2.engine,
+        model: selection2.model,
+        resolution: selection2.resolution,
+        fps: fps2,
+        tool: tool2,
+        status,
+        maxSeconds: fit.maxSeconds,
+        ...handle && fit.maxSeconds && { joinMaxSeconds: joinBudget(fit.maxSeconds, handle, fps2) },
+        ...joinVoice && { joinVoice },
+        finding: finding2
+      }];
     } catch (error2) {
       const reason = error2.message;
       const code2 = reason.split(":")[0];
@@ -102968,7 +102981,7 @@ function joinReview(context3, rows2 = []) {
   }
   return { joinContext, notice };
 }
-var load8, shared2, structurePath, partsPath, shotVideo, actionExchanges, exitHandleSeconds, sceneRouteTool, sceneParts, takeKey, H3_DIRECT_OPERATIONS, H3_DIRECT_TOOLS;
+var load8, shared2, structurePath, partsPath, shotVideo, actionExchanges, exitHandleSeconds, joinBudget, sceneRouteTool, sceneParts, takeKey, H3_DIRECT_OPERATIONS, H3_DIRECT_TOOLS;
 var init_timing_check = __esm({
   "src/timing-check.ts"() {
     "use strict";
@@ -102984,6 +102997,7 @@ var init_timing_check = __esm({
     shotVideo = () => load8("../../skills/storyboard/references/shot-video.js");
     actionExchanges = () => load8("../../skills/storyboard/references/action-exchanges.js");
     exitHandleSeconds = (owner) => load8("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition);
+    joinBudget = (maxSeconds, handle, fps2) => Math.max(0, maxSeconds - Math.ceil(handle * fps2) / fps2);
     sceneRouteTool = (engine2) => Object.entries(timingCatalog().adapters).find(([, a]) => a.engine === engine2 && a.sceneRoute)?.[0];
     sceneParts = () => load8(partsPath);
     takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);

@@ -11,6 +11,7 @@ const partsPath = '../../skills/storyboard/references/scene-parts.js';
 const shotVideo = () => load('../../skills/storyboard/references/shot-video.js');
 const actionExchanges = () => load('../../skills/storyboard/references/action-exchanges.js');
 const exitHandleSeconds = (owner) => load('../../skills/produce/references/edit-plan.js').exitHandleSeconds(owner.exitTransition);
+const joinBudget = (maxSeconds, handle, fps) => Math.max(0, maxSeconds - Math.ceil(handle * fps) / fps);
 const sceneRouteTool = (engine) => Object.entries(timingCatalog().adapters)
     .find(([, a]) => a.engine === engine && a.sceneRoute)?.[0];
 const sceneParts = () => load(partsPath);
@@ -191,7 +192,7 @@ function joinResolver(board, projected, snapshot, nativeSpeech, selectionError) 
             // H3 spends part of its source frame budget on the outgoing transition.
             // Reserve that handle once, on the last member, before the board ceiling.
             if (maxSeconds && tool === 'astra_genai_scene' && selection.model === 'minimax-h3') {
-                maxSeconds -= Math.ceil(exitHandleSeconds(candidate.owner) * fps) / fps;
+                maxSeconds = joinBudget(maxSeconds, exitHandleSeconds(candidate.owner), fps);
                 if (maxSeconds <= 0)
                     return conflict('The outgoing transition consumes the available frames.');
             }
@@ -375,7 +376,10 @@ export function sceneTimingContext(board, episode, only) {
                 else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine))
                     status = 'limits_unknown';
             }
-            return [{ ...base, knownSeconds: Number(need.toFixed(9)), engine: selection.engine, model: selection.model, resolution: selection.resolution, fps, tool, status, maxSeconds: fit.maxSeconds, ...(joinVoice && { joinVoice }), finding }];
+            return [{ ...base, knownSeconds: Number(need.toFixed(9)), engine: selection.engine, model: selection.model,
+                    resolution: selection.resolution, fps, tool, status, maxSeconds: fit.maxSeconds,
+                    ...(handle && fit.maxSeconds && { joinMaxSeconds: joinBudget(fit.maxSeconds, handle, fps) }),
+                    ...(joinVoice && { joinVoice }), finding }];
         }
         catch (error) {
             const reason = error.message;

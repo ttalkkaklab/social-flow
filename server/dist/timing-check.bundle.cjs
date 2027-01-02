@@ -342,6 +342,7 @@ var partsPath = "../../skills/storyboard/references/scene-parts.js";
 var shotVideo = () => load3("../../skills/storyboard/references/shot-video.js");
 var actionExchanges = () => load3("../../skills/storyboard/references/action-exchanges.js");
 var exitHandleSeconds = (owner) => load3("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition);
+var joinBudget = (maxSeconds, handle, fps) => Math.max(0, maxSeconds - Math.ceil(handle * fps) / fps);
 var sceneRouteTool = (engine) => Object.entries(timingCatalog().adapters).find(([, a]) => a.engine === engine && a.sceneRoute)?.[0];
 var sceneParts = () => load3(partsPath);
 var takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
@@ -480,7 +481,7 @@ function joinResolver(board, projected, snapshot, nativeSpeech, selectionError) 
       const h3Extend = !!candidate.owner.videoDirection?.continuation || slots.some((v) => v.continuation);
       let { maxSeconds } = assessVideoDuration(tool, { ...args, h3Extend });
       if (maxSeconds && tool === "astra_genai_scene" && selection.model === "minimax-h3") {
-        maxSeconds -= Math.ceil(exitHandleSeconds(candidate.owner) * fps) / fps;
+        maxSeconds = joinBudget(maxSeconds, exitHandleSeconds(candidate.owner), fps);
         if (maxSeconds <= 0) return conflict("The outgoing transition consumes the available frames.");
       }
       const facts = { shotIds, tool, operation: route.operation, fps, maxSeconds, joinVoice };
@@ -628,7 +629,20 @@ function sceneTimingContext(board, episode, only) {
         else if (cards.some((card) => suppliedFootage(card))) status = "mixed_media";
         else if (["astra-genai-desktop", LOCAL_DESKTOP_ENGINE].includes(selection.engine)) status = "limits_unknown";
       }
-      return [{ ...base, knownSeconds: Number(need.toFixed(9)), engine: selection.engine, model: selection.model, resolution: selection.resolution, fps, tool, status, maxSeconds: fit.maxSeconds, ...joinVoice && { joinVoice }, finding }];
+      return [{
+        ...base,
+        knownSeconds: Number(need.toFixed(9)),
+        engine: selection.engine,
+        model: selection.model,
+        resolution: selection.resolution,
+        fps,
+        tool,
+        status,
+        maxSeconds: fit.maxSeconds,
+        ...handle && fit.maxSeconds && { joinMaxSeconds: joinBudget(fit.maxSeconds, handle, fps) },
+        ...joinVoice && { joinVoice },
+        finding
+      }];
     } catch (error) {
       const reason = error.message;
       const code = reason.split(":")[0];

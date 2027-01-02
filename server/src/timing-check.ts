@@ -14,6 +14,8 @@ const shotVideo = () => load('../../skills/storyboard/references/shot-video.js')
 const actionExchanges = () => load('../../skills/storyboard/references/action-exchanges.js');
 const exitHandleSeconds = (owner:Scene):number =>
   load('../../skills/produce/references/edit-plan.js').exitHandleSeconds(owner.exitTransition);
+const joinBudget = (maxSeconds:number, handle:number, fps:number) =>
+  Math.max(0,maxSeconds - Math.ceil(handle*fps)/fps);
 const sceneRouteTool = (engine:string) => Object.entries(timingCatalog().adapters)
   .find(([,a])=>a.engine===engine && a.sceneRoute)?.[0];
 
@@ -99,6 +101,8 @@ export function bindSelection(tool: string, input: Record<string, unknown>, sele
 export type JoinVoice = {mode:'native_all'|'physical'|'external'; limit:number};
 export interface SceneTiming {
   joinVoice?: JoinVoice;
+  /** Available performance time when this take ends a proposed join. */
+  joinMaxSeconds?: number;
   sceneNo: number; part?: string; shotIds: (string | undefined)[]; knownSeconds: number;
   engine?: string; model?: string; resolution?: string; fps?: number; tool?: string; status: string; maxSeconds: number | null; finding?: Finding; reason?: string;
 }
@@ -200,7 +204,7 @@ function joinResolver(board:Board, projected:Map<string,Take>, snapshot:Selectio
       // H3 spends part of its source frame budget on the outgoing transition.
       // Reserve that handle once, on the last member, before the board ceiling.
       if (maxSeconds && tool==='astra_genai_scene' && selection.model==='minimax-h3') {
-        maxSeconds-=Math.ceil(exitHandleSeconds(candidate.owner)*fps)/fps;
+        maxSeconds=joinBudget(maxSeconds,exitHandleSeconds(candidate.owner),fps);
         if (maxSeconds<=0) return conflict('The outgoing transition consumes the available frames.');
       }
       const facts={shotIds,tool,operation:route.operation,fps,maxSeconds,joinVoice};
@@ -362,7 +366,10 @@ export function sceneTimingContext(board: Board, episode: string, only?: number)
         else if (cards.some(card => suppliedFootage(card))) status = 'mixed_media';
         else if (['astra-genai-desktop', LOCAL_DESKTOP_ENGINE].includes(selection.engine)) status = 'limits_unknown';
       }
-      return [{...base, knownSeconds:Number(need.toFixed(9)), engine:selection.engine, model:selection.model, resolution:selection.resolution, fps, tool, status, maxSeconds:fit.maxSeconds, ...(joinVoice && {joinVoice}), finding}];
+      return [{...base, knownSeconds:Number(need.toFixed(9)), engine:selection.engine, model:selection.model,
+        resolution:selection.resolution, fps, tool, status, maxSeconds:fit.maxSeconds,
+        ...(handle && fit.maxSeconds && {joinMaxSeconds:joinBudget(fit.maxSeconds,handle,fps)}),
+        ...(joinVoice && {joinVoice}), finding}];
     } catch (error) {
       const reason = (error as Error).message;
       const code = reason.split(':')[0];
